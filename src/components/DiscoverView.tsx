@@ -328,41 +328,44 @@ export default function DiscoverView() {
       <div className="px-6 py-5">
         {/* Empty state */}
         {!title && !analyzing && (
-          <div className="mist relative -mx-6 -mt-5 flex min-h-[calc(100vh-80px)] flex-col items-center justify-center overflow-hidden px-6 text-center">
-            <p className="caption absolute top-8 hidden text-neutral-600 md:block">Image Referencer®</p>
-            <h2 className="fade-type text-3xl leading-[1.05] tracking-tight md:text-6xl">
-              Find the Mood.
-              <br />
-              Keep the Reference.
-            </h2>
-            <p className="fade-type mirror mt-1 hidden select-none text-6xl leading-[1.05] tracking-tight opacity-25 md:block" aria-hidden>
-              Keep the Reference.
+          <div className="smoke relative -mx-6 -mt-5 flex min-h-[calc(100vh-80px)] flex-col items-center justify-center overflow-hidden px-6 text-center">
+            <p className="caption absolute top-8 hidden text-neutral-600 md:block">Image Referencer® — Visual search</p>
+
+            {/* Frosted drop frame, with the headline running across it */}
+            <div className="relative flex items-center justify-center">
+              <button
+                onClick={() => fileInput.current?.click()}
+                className="glass flex aspect-[3/4] w-44 flex-col items-center justify-end pb-4 text-paper/80 transition hover:text-paper md:w-52"
+                aria-label="Search by image"
+              >
+                <span className="caption">{"{ Drop a photo }"}</span>
+              </button>
+              <h2 className="dot-type pointer-events-none absolute whitespace-nowrap text-5xl font-medium leading-none tracking-tight md:text-8xl">
+                Find the Mood
+              </h2>
+            </div>
+
+            <p className="mt-8 text-xl tracking-tight text-paper/85 md:text-2xl">Keep the reference.</p>
+            <p className="caption mt-3 max-w-xs text-paper/60">
+              Type a keyword, or drop a photo anywhere on this page
             </p>
-            <p className="mt-6 max-w-md text-sm text-neutral-700">
-              Type a keyword, or drop a photo anywhere. Hundreds of images in the same mood, collected on an endless canvas.
-            </p>
-            <button
-              onClick={() => fileInput.current?.click()}
-              className="mt-8 border border-ink/40 bg-paper/40 px-6 py-3 text-sm text-ink hover:bg-paper/80"
-            >
-              {"{ Search by image }"}
-            </button>
-            <div className="mt-8 flex max-w-xl flex-wrap justify-center gap-x-4 gap-y-2">
+
+            <div className="mt-10 flex max-w-xl flex-wrap justify-center gap-x-4 gap-y-2">
               {STARTERS.map((s) => (
-                <button key={s} onClick={() => searchKeyword(s)} className="caption text-neutral-700 hover:text-ink">
+                <button key={s} onClick={() => searchKeyword(s)} className="caption text-neutral-600 hover:text-ink">
                   {s}
                 </button>
               ))}
             </div>
             <p className="caption absolute bottom-6 left-6 hidden text-left text-neutral-600 md:block">
-              Visual search
+              {"{IMG_REF}"}
               <br />
-              for fashion references
+              Collected, not copied
             </p>
             <p className="caption absolute bottom-6 right-6 hidden text-right text-neutral-600 md:block">
-              {"{MSC_001}"}
+              Mood boards
               <br />
-              Built for collecting
+              on an endless canvas
             </p>
           </div>
         )}

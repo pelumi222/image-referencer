@@ -2,11 +2,11 @@
 
 /* Palette: cool mist greys with a sage tint, off-white paper, soft charcoal ink */
 :root {
-  --background: #eef0ec;
+  --background: #efefe8;
   --foreground: #2a2d2c;
-  --paper: #f4f5f1;
-  --mist: #c8cbc7;
-  --sage: #dde3dc;
+  --paper: #f5f4ed;
+  --mist: #c9cbc5;
+  --sage: #e1e4dc;
   --ink: #1c1f1e;
 }
 
@@ -58,4 +58,30 @@ body {
 
 .mirror {
   transform: scaleX(-1);
+}
+
+/* Smoky dark centre that clears to warm cream at the edges */
+.smoke {
+  background:
+    radial-gradient(ellipse 34% 30% at 50% 48%, rgba(14, 16, 16, 0.92), transparent 72%),
+    radial-gradient(ellipse 58% 52% at 50% 50%, rgba(78, 84, 82, 0.85), transparent 78%),
+    radial-gradient(ellipse 85% 80% at 50% 52%, rgba(176, 186, 178, 0.75), transparent 88%),
+    var(--paper);
+}
+
+/* Dot-matrix effect on regular type: the letters are filled with a fine dot grid */
+.dot-type {
+  background-image: radial-gradient(circle, rgba(244, 244, 236, 0.95) 1.15px, transparent 1.55px);
+  background-size: 4px 4px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Frosted glass panel */
+.glass {
+  background: rgba(245, 244, 237, 0.08);
+  border: 1px solid rgba(245, 244, 237, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
