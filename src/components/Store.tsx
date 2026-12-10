@@ -5,7 +5,9 @@ import type { CanvasItem, LibraryPhoto, Project } from "@/lib/types";
 import * as db from "@/lib/db";
 import { colorTagsFromPalette, fetchRemoteImage, prepareImage, uid } from "@/lib/image";
 
-export type View = { kind: "discover" } | { kind: "library" } | { kind: "project"; id: string };
+export type View = { kind: "discover" } | { kind: "library" } | { kind: "pinterest" } | { kind: "project"; id: string };
+
+export type PinterestStatus = { configured: boolean; connected: boolean; username?: string; publicSearch: boolean };
 
 type PhotoMeta = { sourceUrl?: string; credit?: string; styleTags?: string[] };
 
@@ -22,6 +24,10 @@ type Store = {
   error: string | null;
   setError: (e: string | null) => void;
   busy: number;
+
+  /** Pinterest connection (null while loading) */
+  pinterest: PinterestStatus | null;
+  refreshPinterest: () => Promise<void>;
 
   createProject: (name?: string) => Promise<Project>;
   updateProject: (id: string, fn: (p: Project) => Project) => void;
@@ -46,6 +52,15 @@ export function useStore() {
   return s;
 }
 
+async function loadPinterestStatus(): Promise<PinterestStatus> {
+  try {
+    const res = await fetch("/api/pinterest/status", { cache: "no-store" });
+    return (await res.json()) as PinterestStatus;
+  } catch {
+    return { configured: false, connected: false, publicSearch: false };
+  }
+}
+
 function newProject(name: string): Project {
   const now = Date.now();
   return { id: uid(), name, createdAt: now, updatedAt: now, items: [] };
@@ -59,6 +74,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [targetProjectId, setTargetProjectId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(0);
+  const [pinterest, setPinterest] = useState<PinterestStatus | null>(null);
   const saveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
@@ -75,6 +91,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setReady(true);
       })
       .catch(() => setError("Could not open browser storage."));
+  }, []);
+
+  const refreshPinterest = useCallback(async () => setPinterest(await loadPinterestStatus()), []);
+
+  // Check the Pinterest connection, and open the Pinterest view after signing in
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("pinterest");
+    if (result) {
+      url.searchParams.delete("pinterest");
+      window.history.replaceState(null, "", url);
+    }
+    loadPinterestStatus().then((status) => {
+      setPinterest(status);
+      if (!result) return;
+      setViewState({ kind: "pinterest" });
+      if (result === "denied") setError("Pinterest wasn't connected because access was declined.");
+      else if (result === "error") setError("Couldn't connect to Pinterest. Please try again.");
+      else if (result === "not-configured") setError("Pinterest isn't set up for this app yet.");
+    });
   }, []);
 
   const setView = useCallback((v: View) => {
@@ -237,6 +273,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     error,
     setError,
     busy,
+    pinterest,
+    refreshPinterest,
     createProject,
     updateProject,
     removeProject,

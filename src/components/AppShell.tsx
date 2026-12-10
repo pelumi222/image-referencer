@@ -3,6 +3,7 @@
 import { StoreProvider, useStore } from "./Store";
 import DiscoverView from "./DiscoverView";
 import LibraryView from "./LibraryView";
+import PinterestView from "./PinterestView";
 import ProjectCanvas from "./ProjectCanvas";
 
 export default function AppShell() {
@@ -14,7 +15,7 @@ export default function AppShell() {
 }
 
 function Shell() {
-  const { ready, error, setError, busy, view, setView, projects, library, createProject, removeProject, updateProject, photoById } =
+  const { ready, error, setError, busy, view, setView, projects, library, pinterest, createProject, removeProject, updateProject, photoById } =
     useStore();
 
   if (!ready) {
@@ -39,6 +40,10 @@ function Shell() {
           <button className={navBtn(view.kind === "library")} onClick={() => setView({ kind: "library" })}>
             Library
             <span className="ml-auto text-xs text-neutral-400">{library.length}</span>
+          </button>
+          <button className={navBtn(view.kind === "pinterest")} onClick={() => setView({ kind: "pinterest" })}>
+            Pinterest
+            {pinterest?.connected && <span className="ml-auto text-xs text-neutral-400">connected</span>}
           </button>
         </nav>
 
@@ -108,6 +113,7 @@ function Shell() {
         )}
         {view.kind === "discover" && <DiscoverView />}
         {view.kind === "library" && <LibraryView />}
+        {view.kind === "pinterest" && <PinterestView />}
         {project && <ProjectCanvas key={project.id} project={project} />}
       </main>
     </div>

@@ -114,12 +114,31 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
         >
           Download
         </button>
+        {item.sourceUrl?.startsWith("http") && (
+          <a
+            href={pinterestSaveUrl(item)}
+            target="_blank"
+            rel="noreferrer"
+            className="border border-neutral-300 px-3 py-2 text-center hover:bg-neutral-100"
+          >
+            Save to Pinterest
+          </a>
+        )}
         <button onClick={onDelete} className="border border-red-200 px-3 py-2 text-red-600 hover:bg-red-50">
           {deleteLabel}
         </button>
       </div>
     </aside>
   );
+}
+
+/** Pinterest's own Save button flow: opens pinterest.com so the user picks a board there */
+function pinterestSaveUrl(item: LibraryPhoto) {
+  const url = new URL("https://www.pinterest.com/pin/create/button/");
+  url.searchParams.set("media", item.sourceUrl!);
+  url.searchParams.set("url", item.sourceUrl!);
+  url.searchParams.set("description", [item.note, ...item.styleTags].filter(Boolean).join(" · ") || "Saved from Image Referencer");
+  return url.toString();
 }
 
 export function Chip({
