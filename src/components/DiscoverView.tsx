@@ -1,0 +1,417 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ImageAnalysis, SearchImage, SearchResponse } from "@/lib/search";
+import { colorTagsFromPalette, fetchRemoteImage, prepareImage } from "@/lib/image";
+import { useStore } from "./Store";
+import { Chip } from "./Inspector";
+
+type Feed = {
+  queries: string[];
+  /** next page to fetch per query, or 0 when that query has no more */
+  pages: number[];
+  cursor: number;
+};
+
+type Reference = { src: string; palette: string[]; analysis?: ImageAnalysis; note?: string };
+
+const STARTERS = ["90s minimalism", "quiet luxury", "gorpcore", "parisian chic", "y2k streetwear", "linen summer", "dark academia", "western"];
+
+export default function DiscoverView() {
+  const store = useStore();
+  const { projects, targetProjectId, setTargetProjectId, addUrlToLibrary, addBlobsToLibrary, placeOnProject, library, setView } = store;
+
+  const [input, setInput] = useState("");
+  const [title, setTitle] = useState<string | null>(null);
+  const [reference, setReference] = useState<Reference | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [results, setResults] = useState<SearchImage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [savingIds, setSavingIds] = useState<string[]>([]);
+  const feed = useRef<Feed | null>(null);
+  const seen = useRef(new Set<string>());
+  const runId = useRef(0);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  const savedUrls = new Set(library.map((p) => p.sourceUrl));
+
+  const loadMore = useCallback(async () => {
+    const f = feed.current;
+    if (!f || loading) return;
+    const live = f.pages.map((p, i) => (p > 0 ? i : -1)).filter((i) => i >= 0);
+    if (!live.length) return;
+    const id = runId.current;
+    setLoading(true);
+    try {
+      // Fetch the next page of up to 3 queries at once, rotating through all of them
+      const batch: number[] = [];
+      for (let k = 0; k < Math.min(3, live.length); k++) batch.push(live[(f.cursor + k) % live.length]);
+      f.cursor = (f.cursor + batch.length) % Math.max(1, live.length);
+      const responses = await Promise.all(
+        batch.map(async (qi) => {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(f.queries[qi])}&page=${f.pages[qi]}`);
+          const json = (await res.json()) as SearchResponse & { error?: string };
+          if (!res.ok) throw new Error(json.error || "Search failed");
+          f.pages[qi] = json.hasMore ? f.pages[qi] + 1 : 0;
+          return json.results;
+        }),
+      );
+      if (id !== runId.current) return;
+      // Interleave results from each query so the feed mixes them
+      const mixed: SearchImage[] = [];
+      const max = Math.max(...responses.map((r) => r.length));
+      for (let i = 0; i < max; i++) for (const r of responses) if (r[i]) mixed.push(r[i]);
+      const fresh = mixed.filter((r) => !seen.current.has(r.id) && seen.current.add(r.id));
+      setResults((prev) => [...prev, ...fresh]);
+      setExhausted(f.pages.every((p) => p === 0));
+    } catch (e) {
+      if (id === runId.current) setError(e instanceof Error ? e.message : "Search failed");
+    } finally {
+      if (id === runId.current) setLoading(false);
+    }
+  }, [loading]);
+
+  function startFeed(queries: string[], label: string) {
+    runId.current++;
+    feed.current = { queries, pages: queries.map(() => 1), cursor: 0 };
+    seen.current = new Set();
+    setResults([]);
+    setError(null);
+    setLoading(false);
+    setExhausted(false);
+    setTitle(label);
+  }
+
+  // Kick off the first page whenever a new feed starts
+  useEffect(() => {
+    if (feed.current && results.length === 0 && !loading && !error) loadMore();
+  }, [title, reference, results.length, loading, error, loadMore]);
+
+  // Infinite scroll
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => entries[0].isIntersecting && loadMore(), { rootMargin: "1200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore]);
+
+  function searchKeyword(q: string) {
+    const query = q.trim();
+    if (!query) return;
+    setReference(null);
+    setInput(query);
+    startFeed(
+      [query, `${query} outfit`, `${query} street style`, `${query} editorial`, `${query} details`],
+      `“${query}”`,
+    );
+  }
+
+  async function searchByImage(blob: Blob) {
+    setError(null);
+    setAnalyzing(true);
+    runId.current++;
+    feed.current = null;
+    setResults([]);
+    try {
+      const prepared = await prepareImage(blob);
+      setReference({ src: prepared.src, palette: prepared.palette });
+      setTitle("your reference");
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: prepared.src }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        const analysis = json as ImageAnalysis;
+        setReference({ src: prepared.src, palette: prepared.palette, analysis });
+        startFeed(analysis.queries, "your reference");
+      } else {
+        // Fall back to a colour-based search if image analysis isn't available
+        const colors = colorTagsFromPalette(prepared.palette);
+        const note =
+          res.status === 503
+            ? "Mood analysis isn't set up yet, so these results only match the colours. Add ANTHROPIC_API_KEY to turn it on."
+            : json.error;
+        setReference({ src: prepared.src, palette: prepared.palette, note });
+        startFeed(
+          [`${colors.join(" ")} outfit`, `${colors[0]} fashion editorial`, `${colors[0]} street style`, `${colors.join(" ")} clothing`],
+          "your reference",
+        );
+      }
+    } catch {
+      setError("Could not read that image.");
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  async function save(r: SearchImage, toProject: boolean) {
+    setSavingIds((s) => [...s, r.id]);
+    try {
+      const photo = await addUrlToLibrary(r.full, { credit: r.credit, styleTags: reference?.analysis?.styleTags });
+      if (toProject && targetProjectId) placeOnProject(targetProjectId, [photo]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save that image.");
+    } finally {
+      setSavingIds((s) => s.filter((x) => x !== r.id));
+    }
+  }
+
+  async function similar(r: SearchImage) {
+    try {
+      scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+      await searchByImage(await fetchRemoteImage(r.thumb));
+    } catch {
+      setError("Could not load that image.");
+    }
+  }
+
+  // Paste an image anywhere on Discover to search by it
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      if ((e.target as HTMLElement).closest("input, textarea")) return;
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+      if (file) {
+        e.preventDefault();
+        searchByImage(file);
+      }
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
+
+  const targetName = projects.find((p) => p.id === targetProjectId)?.name;
+
+  return (
+    <div
+      ref={scroller}
+      className="relative min-h-0 flex-1 overflow-y-auto"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
+        if (file) searchByImage(file);
+      }}
+    >
+      {dragOver && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-white/80 text-xl font-medium">
+          Drop to search by this image
+        </div>
+      )}
+
+      {/* Search header */}
+      <div className="sticky top-0 z-20 border-b border-neutral-200 bg-white/95 px-6 py-4 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-3">
+          <form
+            className="flex min-w-[280px] flex-1 items-center rounded-full border border-neutral-300 bg-white pl-4 focus-within:border-neutral-900"
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchKeyword(input);
+            }}
+          >
+            <span className="text-neutral-400">⌕</span>
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Search a mood, e.g. “90s minimalism” or “red satin”"
+              className="min-w-0 flex-1 bg-transparent px-3 py-2.5 outline-none"
+            />
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) searchByImage(f);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              className="mr-1 rounded-full px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100"
+              title="Search by image"
+            >
+              ◎ Search by image
+            </button>
+            <button className="m-1 rounded-full bg-neutral-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-neutral-700">
+              Search
+            </button>
+          </form>
+          <label className="flex items-center gap-2 text-sm text-neutral-500">
+            Save to
+            <select
+              value={targetProjectId ?? ""}
+              onChange={(e) => setTargetProjectId(e.target.value)}
+              className="rounded-lg border border-neutral-300 px-2 py-1.5 text-neutral-900"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="px-6 py-5">
+        {/* Empty state */}
+        {!title && !analyzing && (
+          <div className="mx-auto max-w-2xl py-16 text-center">
+            <h2 className="font-serif text-4xl italic tracking-tight">Find your mood</h2>
+            <p className="mt-3 text-neutral-500">
+              Type a keyword, or upload, drop or paste a photo, and we&apos;ll pull hundreds of images in the same mood.
+            </p>
+            <button
+              onClick={() => fileInput.current?.click()}
+              className="mx-auto mt-8 flex w-full max-w-md flex-col items-center rounded-2xl border-2 border-dashed border-neutral-300 px-6 py-10 text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
+            >
+              <span className="text-3xl">◎</span>
+              <span className="mt-2 font-medium">Search by image</span>
+              <span className="text-sm">Click to upload, or drop / paste a photo anywhere</span>
+            </button>
+            <div className="mt-8 flex flex-wrap justify-center gap-2">
+              {STARTERS.map((s) => (
+                <button key={s} onClick={() => searchKeyword(s)} className="rounded-full border border-neutral-300 px-3 py-1 text-sm hover:border-neutral-900">
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Reference summary */}
+        {reference && (
+          <div className="mb-5 flex gap-4 rounded-2xl border border-neutral-200 bg-white p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={reference.src} alt="Your reference" className="h-36 w-28 shrink-0 rounded-lg object-cover" />
+            <div className="min-w-0 flex-1 text-sm">
+              {analyzing ? (
+                <p className="text-neutral-500">Reading the mood of your image…</p>
+              ) : (
+                <>
+                  {reference.analysis && <p className="text-base font-medium">{reference.analysis.mood}</p>}
+                  {reference.note && <p className="text-amber-700">{reference.note}</p>}
+                  <div className="mt-2 flex gap-1">
+                    {reference.palette.map((c) => (
+                      <span key={c} className="h-5 w-8 rounded border border-black/10" style={{ background: c }} title={c} />
+                    ))}
+                  </div>
+                  {reference.analysis && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {reference.analysis.queries.map((q) => (
+                        <Chip key={q} label={q} onClick={() => searchKeyword(q)} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+              <div className="mt-3 flex gap-2">
+                <button
+                  onClick={async () => {
+                    const blob = await (await fetch(reference.src)).blob();
+                    const [photo] = await addBlobsToLibrary([{ blob, meta: { styleTags: reference.analysis?.styleTags } }]);
+                    if (targetProjectId) placeOnProject(targetProjectId, [photo]);
+                  }}
+                  className="rounded-lg border border-neutral-300 px-3 py-1 hover:bg-neutral-100"
+                >
+                  Save reference to {targetName ?? "project"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {title && !analyzing && (
+          <p className="mb-3 text-sm text-neutral-500">
+            {results.length} images like {title}
+            {loading && " · loading more…"}
+          </p>
+        )}
+        {analyzing && !reference && <p className="text-neutral-500">Reading your image…</p>}
+        {error && (
+          <div className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
+            {error}{" "}
+            <button onClick={() => setError(null)} className="underline">
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Masonry results */}
+        <div className="columns-2 gap-3 sm:columns-3 lg:columns-4 xl:columns-5">
+          {results.map((r) => {
+            const saved = savedUrls.has(r.full);
+            const saving = savingIds.includes(r.id);
+            return (
+              <div key={r.id} className="group relative mb-3 break-inside-avoid overflow-hidden rounded-xl bg-neutral-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={r.thumb}
+                  alt={r.alt}
+                  loading="lazy"
+                  className="w-full"
+                  style={{ aspectRatio: `${r.width} / ${r.height}` }}
+                />
+                <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-b from-black/30 via-transparent to-black/50 p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      onClick={() => save(r, false)}
+                      disabled={saving || saved}
+                      className="rounded-full bg-white/95 px-3 py-1 text-xs font-medium shadow disabled:opacity-70"
+                    >
+                      {saved ? "✓ Saved" : saving ? "Saving…" : "Save"}
+                    </button>
+                    <button
+                      onClick={() => save(r, true)}
+                      disabled={saving}
+                      className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white shadow"
+                      title={`Add to ${targetName}`}
+                    >
+                      + Project
+                    </button>
+                  </div>
+                  <div className="flex items-end justify-between gap-2">
+                    <a href={r.link} target="_blank" rel="noreferrer" className="truncate text-[11px] text-white/90 hover:underline">
+                      {r.credit}
+                    </a>
+                    <button onClick={() => similar(r)} className="shrink-0 rounded-full bg-white/95 px-2.5 py-1 text-xs shadow">
+                      More like this
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div ref={sentinel} className="h-10" />
+        {title && !loading && exhausted && results.length > 0 && (
+          <p className="py-6 text-center text-sm text-neutral-400">That&apos;s everything for this search.</p>
+        )}
+        {targetProjectId && results.length > 0 && (
+          <p className="pb-8 text-center text-sm text-neutral-400">
+            Saved photos go to your{" "}
+            <button className="underline" onClick={() => setView({ kind: "library" })}>
+              library
+            </button>
+            .
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

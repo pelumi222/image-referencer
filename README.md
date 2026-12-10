@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Fashion Referencer
 
-## Getting Started
+A visual search engine for fashion mood boards.
 
-First, run the development server:
+- **Discover**: type a keyword ("90s minimalism", "red satin") or upload, drop or paste a photo, and get an endless feed of images in the same mood. Hover a result to **Save** it to your library, add it straight to a project, or find **More like this**.
+- **Projects**: each project is an endless white canvas. Drop, paste or upload photos, pull them in from your library, then drag, resize and arrange them. Drag the background to move around; pinch or Ctrl/⌘ + scroll to zoom.
+- **Library**: every photo you've saved, filterable by colour and style tags, with a download button on each photo (or select several and download them together).
+
+## How search works
+
+- **Keyword search** queries [Pexels](https://www.pexels.com/api/) (with `PEXELS_API_KEY`) or falls back to [Openverse](https://openverse.org) (no key). Each search fans out into a few related queries and pages through them as you scroll, so you get hundreds of results.
+- **Search by image** sends the photo to Claude (`claude-opus-5-5`), which describes the mood and writes 6 to 8 varied search queries. Those queries drive the same feed. Without an Anthropic key, it falls back to searching by the photo's dominant colours.
+- Saved photos are stored in your browser (IndexedDB). There are no accounts yet.
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # then add your keys
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js (App Router) + TypeScript + Tailwind CSS. API routes in `src/app/api/`:
 
-## Learn More
+| Route | What it does |
+|---|---|
+| `GET /api/search?q=&page=` | Keyword image search (Pexels or Openverse) |
+| `POST /api/analyze` | Reads the mood of an image and returns search queries and tags |
+| `GET /api/image?url=` | Fetches a remote image server-side so it can be saved, colour-analysed and downloaded |
 
-To learn more about Next.js, take a look at the following resources:
+## Roadmap ideas
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Accounts and cloud sync (e.g. Supabase) so libraries and projects follow you across devices
+- Share links for projects
+- True visual similarity (CLIP embeddings) on top of the keyword-driven feed
+- More sources (Unsplash, Pinterest boards you own, runway archives)
