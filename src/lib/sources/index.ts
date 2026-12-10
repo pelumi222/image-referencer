@@ -3,6 +3,7 @@ import { met, parisMusees, rijksmuseum, smithsonian, vam } from "./museums";
 import { europeana, galliera, momuArtsDeco } from "./europeana";
 import { getty, launchmetrics, openverse, pixabay, unsplash } from "./photo";
 import { fitMuseum, kci, metLibrary } from "./scraped";
+import { archivePdf } from "./archivepdf";
 
 /** Every approved source, in the order the feed mixes them. */
 export const SOURCES: SourceDef[] = [
@@ -13,6 +14,7 @@ export const SOURCES: SourceDef[] = [
   fitMuseum,
   kci,
   metLibrary,
+  archivePdf,
   galliera,
   momuArtsDeco,
   parisMusees,
