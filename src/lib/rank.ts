@@ -1,5 +1,6 @@
 import type { ImageAnalysis } from "./analysis";
 import type { SearchImage } from "./search";
+import { type TasteModel, tasteBonus } from "./taste";
 
 /**
  * The ranking layer: every result (from Vogue, the curated sources and the whole web)
@@ -12,9 +13,10 @@ import type { SearchImage } from "./search";
  *  - size: tiny images are dropped, large ones get a small boost
  *  - junk: watermarked stock previews, clip art, vectors, logos and shop thumbnails from the open web are dropped
  *  - duplicates: the same picture from different addresses or sizes is shown once
+ *  - taste: what people kept and rejected before (src/lib/taste.ts) lifts or sinks similar images
  */
 
-export type RankContext = { terms: Set<string>; designers: string[] };
+export type RankContext = { terms: Set<string>; designers: string[]; taste?: TasteModel };
 
 const STOP = new Set(
   "a an and the of in on with for to by at from or as is are its it this that photo image picture shot style look wear wearing worn fashion outfit editorial".split(
@@ -22,7 +24,7 @@ const STOP = new Set(
   ),
 );
 
-const words = (s: string) =>
+export const words = (s: string) =>
   s
     .toLowerCase()
     .replace(/[^a-z0-9À-ɏ]+/g, " ")
@@ -30,7 +32,7 @@ const words = (s: string) =>
     .filter((w) => w.length > 2 && !STOP.has(w));
 
 /** Light stemming so "dresses"/"dress" and "tailored"/"tailoring" meet */
-const stem = (w: string) => w.replace(/(ings|ing|ies|es|ed|s)$/, "");
+export const stem = (w: string) => w.replace(/(ings|ing|ies|es|ed|s)$/, "");
 
 export function contextFromAnalysis(a: ImageAnalysis): RankContext {
   const text = [
@@ -114,6 +116,8 @@ export function score(r: SearchImage, ctx: RankContext) {
   s += Math.max(0, Math.log2(Math.min(r.width, r.height) / 400));
   // Portrait or square frames suit fashion images
   if (r.height >= r.width * 0.9) s += 0.5;
+  // Learned taste: words, sources, websites and designers people kept or rejected before
+  s += tasteBonus(r, ctx.taste, ctx.designers);
   return s;
 }
 

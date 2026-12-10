@@ -1,16 +1,17 @@
 import type { LibraryPhoto, Project } from "./types";
+import type { SearchRecord, Signal } from "./taste";
 
 const DB_NAME = "image-referencer";
-type StoreName = "projects" | "library";
+type StoreName = "projects" | "library" | "signals" | "searches";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);
+    const req = indexedDB.open(DB_NAME, 3);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const name of ["projects", "library"]) {
+      for (const name of ["projects", "library", "signals", "searches"]) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
       }
     };
@@ -47,3 +48,17 @@ export async function listLibrary(): Promise<LibraryPhoto[]> {
 }
 export const savePhoto = (p: LibraryPhoto) => tx("library", "readwrite", (s) => s.put(p));
 export const deletePhoto = (id: string) => tx("library", "readwrite", (s) => s.delete(id));
+
+/** Taste memory on this device (see src/lib/taste.ts) */
+export async function addSignals(signals: Signal[]) {
+  const db = await open();
+  return new Promise<void>((resolve, reject) => {
+    const t = db.transaction("signals", "readwrite");
+    const s = t.objectStore("signals");
+    for (const sig of signals) s.put(sig);
+    t.oncomplete = () => resolve();
+    t.onerror = () => reject(t.error);
+  });
+}
+export const listSignals = () => tx<Signal[]>("signals", "readonly", (s) => s.getAll());
+export const saveSearch = (r: SearchRecord) => tx("searches", "readwrite", (s) => s.put(r));
