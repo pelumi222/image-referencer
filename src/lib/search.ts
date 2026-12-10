@@ -10,13 +10,15 @@ export type SearchImage = {
   credit: string;
   /** Page where the image came from */
   link: string;
-  source: "openverse";
+  /** Id of the source it came from (see src/lib/sources) */
+  source: string;
 };
 
 export type SearchResponse = {
   results: SearchImage[];
   hasMore: boolean;
-  source: SearchImage["source"];
+  /** Results (or the error) per source, for checking which sources work */
+  bySource?: Record<string, number | string>;
 };
 
 export type ImageAnalysis = {
