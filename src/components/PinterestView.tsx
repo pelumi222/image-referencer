@@ -52,7 +52,7 @@ export default function PinterestView() {
     return (
       <Centered title="Bring in your Pinterest">
         Connect your account to browse your boards and pins here, then save them to your library and projects.
-        We only ask to read your boards and pins, and you can disconnect at any time.
+        We only ask to read your username, boards and pins, and you can disconnect at any time.
         <a href="/api/pinterest/login" className="mt-8 inline-block bg-neutral-900 px-5 py-2.5 font-medium text-white hover:bg-neutral-700">
           Connect Pinterest
         </a>
@@ -86,6 +86,7 @@ function Connected({
   const { projects, targetProjectId, setTargetProjectId, refreshPinterest } = useStore();
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [boardsError, setBoardsError] = useState<string | null>(null);
+  const [boardsAttempt, setBoardsAttempt] = useState(0);
   const [feed, setFeed] = useState<Feed | null>(null);
   const [input, setInput] = useState("");
   const [scope, setScope] = useState<"mine" | "all">(publicSearch ? "all" : "mine");
@@ -120,7 +121,7 @@ function Connected({
     return () => {
       cancelled = true;
     };
-  }, [handleError]);
+  }, [handleError, boardsAttempt]);
 
   async function disconnect() {
     await fetch("/api/pinterest/logout", { method: "POST" });
@@ -187,7 +188,21 @@ function Connected({
         ) : (
           <>
             <h2 className="mb-4 text-xl font-medium">Your boards</h2>
-            {boardsError && <p className="mb-4 bg-red-50 px-4 py-2 text-sm text-red-700">{boardsError}</p>}
+            {boardsError && (
+              <p className="mb-4 bg-red-50 px-4 py-2 text-sm text-red-700">
+                {boardsError}{" "}
+                <button
+                  className="underline"
+                  onClick={() => {
+                    setBoardsError(null);
+                    setBoards(null);
+                    setBoardsAttempt((n) => n + 1);
+                  }}
+                >
+                  Retry
+                </button>
+              </p>
+            )}
             {!boards && !boardsError && <p className="text-neutral-500">Loading your boards…</p>}
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               <BoardTile name="All your pins" onClick={() => setFeed({ kind: "all" })} thumbs={boards?.[0]?.thumbs ?? []} />
@@ -356,7 +371,20 @@ function PinFeed({
           </button>
         )}
       </div>
-      {error && <p className="mb-4 bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+      {error && (
+        <p className="mb-4 bg-red-50 px-4 py-2 text-sm text-red-700">
+          {error}{" "}
+          <button
+            className="underline"
+            onClick={() => {
+              setError(null);
+              setDone(false);
+            }}
+          >
+            Retry
+          </button>
+        </p>
+      )}
       {done && !loading && results.length === 0 && !error && <p className="text-neutral-500">No pins here.</p>}
 
       <div className="columns-2 gap-3 sm:columns-3 lg:columns-4 xl:columns-5">

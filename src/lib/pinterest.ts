@@ -15,6 +15,8 @@ import type { SearchImage } from "@/lib/search";
 const API = process.env.PINTEREST_API_URL || "https://api.pinterest.com/v5";
 const AUTHORIZE_URL = "https://www.pinterest.com/oauth/";
 const SESSION_COOKIE = "pinterest_session";
+/** Give up on a Pinterest request after this long rather than hang the route */
+const TIMEOUT_MS = 15_000;
 export const STATE_COOKIE = "pinterest_oauth_state";
 
 /** Read-only: we never post to Pinterest through the API (saving uses Pinterest's own Save button). */
@@ -144,6 +146,7 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: new URLSearchParams(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new PinterestError(res.status, json?.message || "Pinterest sign-in failed");
@@ -202,9 +205,13 @@ async function liveSession(): Promise<Session> {
     const fresh = sessionFrom(await tokenRequest({ grant_type: "refresh_token", refresh_token: s.refresh }), s);
     await writeSession(fresh);
     return fresh;
-  } catch {
-    await clearSession();
-    throw new NotConnectedError();
+  } catch (e) {
+    // Only forget the user when Pinterest rejects the refresh token; outages or timeouts keep them signed in
+    if (e instanceof PinterestError && (e.status === 400 || e.status === 401)) {
+      await clearSession();
+      throw new NotConnectedError();
+    }
+    throw e;
   }
 }
 
@@ -229,6 +236,7 @@ export async function api<T>(
     },
     body: init.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const json = await res.json().catch(() => ({}));
   // Restricted features (e.g. "pin_search" for searching all of Pinterest) answer 401 with code 3.
@@ -257,7 +265,9 @@ function friendlyError(status: number, message?: string, body?: unknown) {
 /** Turn any thrown error into a JSON response for a route handler. */
 export function errorResponse(e: unknown) {
   if (e instanceof PinterestError) return Response.json({ error: e.message }, { status: e.status });
-  const message = e instanceof Error && e.message !== "fetch failed" ? e.message : "Couldn't reach Pinterest";
+  const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+  const message =
+    e instanceof Error && e.message !== "fetch failed" && !timedOut ? e.message : "Couldn't reach Pinterest. Try again in a moment.";
   return Response.json({ error: message }, { status: 502 });
 }
 
