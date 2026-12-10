@@ -29,7 +29,7 @@ function Shell() {
     <div className="flex h-screen overflow-hidden bg-white text-neutral-900">
       <aside className="flex w-60 shrink-0 flex-col border-r border-neutral-200">
         <div className="px-4 pb-4 pt-5">
-          <h1 className="font-serif text-xl italic tracking-tight">Fashion Referencer</h1>
+          <h1 className="font-serif text-xl italic tracking-tight">Image Referencer</h1>
           <p className="text-xs text-neutral-500">Find a mood. Keep it.</p>
         </div>
         <nav className="space-y-0.5 px-2">

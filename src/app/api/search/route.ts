@@ -84,7 +84,7 @@ async function searchOpenverse(q: string, page: number): Promise<SearchResponse>
   url.searchParams.set("page", String(page));
   url.searchParams.set("page_size", "20");
   url.searchParams.set("mature", "false");
-  const res = await fetch(url, { headers: { "User-Agent": "FashionReferencer/0.1" } });
+  const res = await fetch(url, { headers: { "User-Agent": "ImageReferencer/0.1" } });
   if (!res.ok) throw new Error(`Openverse returned ${res.status}`);
   const json = (await res.json()) as { results: OpenverseImage[]; page_count: number };
   return {

@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   let res: Response;
   try {
     res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (FashionReferencer image fetcher)" },
+      headers: { "User-Agent": "Mozilla/5.0 (ImageReferencer image fetcher)" },
       redirect: "follow",
     });
   } catch {

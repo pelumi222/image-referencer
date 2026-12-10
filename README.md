@@ -1,4 +1,4 @@
-# Fashion Referencer
+# Image Referencer
 
 A visual search engine for fashion mood boards.
 

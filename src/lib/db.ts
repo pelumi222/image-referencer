@@ -1,6 +1,6 @@
 import type { LibraryPhoto, Project } from "./types";
 
-const DB_NAME = "fashion-referencer";
+const DB_NAME = "image-referencer";
 type StoreName = "projects" | "library";
 
 let dbPromise: Promise<IDBDatabase> | null = null;

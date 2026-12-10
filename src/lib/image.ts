@@ -125,7 +125,7 @@ export function namedColorHex(name: string): string | undefined {
 
 /** Download a saved photo: the original from its source when we have one, else our stored copy. */
 export function downloadPhoto(photo: { id: string; src: string; sourceUrl?: string; styleTags: string[] }) {
-  const name = ["fashion-ref", ...photo.styleTags.slice(0, 2), photo.id.slice(0, 6)].join("-");
+  const name = ["image-ref", ...photo.styleTags.slice(0, 2), photo.id.slice(0, 6)].join("-");
   const a = document.createElement("a");
   if (photo.sourceUrl) {
     a.href = `/api/image?url=${encodeURIComponent(photo.sourceUrl)}&download=${encodeURIComponent(name)}`;

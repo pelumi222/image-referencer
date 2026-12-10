@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Fashion Referencer",
+  title: "Image Referencer",
   description: "Find fashion references by keyword or image and collect them on endless mood board canvases.",
 };
 
