@@ -108,7 +108,7 @@ function bestSrc(attrs: string, base: string): string | null {
 
 const JUNK = /logo|icon|avatar|sprite|placeholder|blank|pixel|badge|author|\.svg(\?|$)|1x1|spacer/i;
 
-async function viaSearchPage(o: Outlet, q: string): Promise<SearchImage[]> {
+export async function viaSearchPage(o: Outlet, q: string): Promise<SearchImage[]> {
   const page = o.searchUrl(q);
   const html = await getHtml(page);
   const host = new URL(o.home).hostname.replace(/^www\./, "");
@@ -143,6 +143,17 @@ async function viaSearchPage(o: Outlet, q: string): Promise<SearchImage[]> {
   return out;
 }
 
+/** Keeps only items whose title or link mentions the search, and drops ads and shop products. */
+function relevant(items: SearchImage[], q: string): SearchImage[] {
+  const ws = q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+  return items.filter((x) => {
+    if (/SPONSORED/i.test(x.thumb + x.link + x.alt)) return false;
+    if (/\/(shop|products?|store)\//i.test(new URL(x.link).pathname)) return false;
+    const hay = `${x.alt} ${decodeURIComponent(x.link)}`.toLowerCase();
+    return !ws.length || ws.some((w) => hay.includes(w));
+  });
+}
+
 function result(o: Outlet, key: string, thumb: string, full: string, w: number | undefined, h: number | undefined, title: string, link: string): SearchImage {
   return {
     id: `news-${o.id}-${key}`,
@@ -158,17 +169,17 @@ function result(o: Outlet, key: string, thumb: string, full: string, w: number |
   };
 }
 
-async function searchOutlet(o: Outlet, q: string): Promise<SearchImage[]> {
+export async function searchOutlet(o: Outlet, q: string): Promise<SearchImage[]> {
   return cached(`news-${o.id}-${q}`, 6 * HOUR, async () => {
     if (o.wordpress) {
       try {
-        const r = await viaWordPress(o, q);
+        const r = relevant(await viaWordPress(o, q), q);
         if (r.length) return r;
       } catch {
         // fall through to the search page
       }
     }
-    return viaSearchPage(o, q);
+    return relevant(await viaSearchPage(o, q), q);
   });
 }
 
