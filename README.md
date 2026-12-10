@@ -38,3 +38,7 @@ Next.js (App Router) + TypeScript + Tailwind CSS. API routes in `src/app/api/`:
 - Share links for projects
 - True visual similarity (CLIP embeddings) on top of the keyword-driven feed
 - More sources (Unsplash, Pinterest boards you own, runway archives)
+
+## Hosting
+
+The app is deployed on Vercel from the `main` branch: every push to `main` redeploys it. Add `PEXELS_API_KEY` and `ANTHROPIC_API_KEY` under the Vercel project's **Settings → Environment Variables**, then redeploy.
