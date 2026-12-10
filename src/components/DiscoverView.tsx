@@ -5,6 +5,7 @@ import type { ImageAnalysis, SearchImage, SearchResponse } from "@/lib/search";
 import { colorTagsFromPalette, fetchRemoteImage, prepareImage, toSmallJpeg } from "@/lib/image";
 import { useStore } from "./Store";
 import { Chip } from "./Inspector";
+import SourcesPanel, { sourcesOff } from "./SourcesPanel";
 
 type Provider = "search" | "google";
 type Stream = { q: string; provider: Provider };
@@ -40,6 +41,7 @@ export default function DiscoverView() {
   const [dragOver, setDragOver] = useState(false);
   const [exhausted, setExhausted] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const [showSources, setShowSources] = useState(false);
 
   const savedUrls = new Set(library.map((p) => p.sourceUrl));
   const [googleOn, setGoogleOn] = useState(false);
@@ -69,7 +71,10 @@ export default function DiscoverView() {
         batch.map(async (qi) => {
           const { q, provider } = f.streams[qi];
           try {
-            const res = await fetch(`/api/${provider}?q=${encodeURIComponent(q)}&page=${f.pages[qi]}`);
+            const off = provider === "search" ? sourcesOff().join(",") : "";
+            const res = await fetch(
+              `/api/${provider}?q=${encodeURIComponent(q)}&page=${f.pages[qi]}${off ? `&off=${off}` : ""}`,
+            );
             const json = (await res.json()) as SearchResponse & { error?: string };
             if (!res.ok) throw new Error(json.error || "Search failed");
             f.pages[qi] = json.hasMore ? f.pages[qi] + 1 : 0;
@@ -268,6 +273,20 @@ export default function DiscoverView() {
         </div>
       )}
 
+      {showSources && (
+        <SourcesPanel
+          onClose={() => setShowSources(false)}
+          onChange={() =>
+            title &&
+            feed.current &&
+            startFeed(
+              feed.current.streams.filter((st) => st.provider === "search").map((st) => st.q),
+              title,
+            )
+          }
+        />
+      )}
+
       {/* Search header */}
       <div className="sticky top-0 z-20 bg-background/90 px-6 py-4 backdrop-blur-sm">
         <div className="flex flex-wrap items-center gap-3">
@@ -308,6 +327,9 @@ export default function DiscoverView() {
               Search
             </button>
           </form>
+          <button onClick={() => setShowSources(true)} className="text-sm text-neutral-500 hover:text-ink">
+            Sources
+          </button>
           <label className="flex items-center gap-2 text-sm text-neutral-500">
             Save to
             <select
