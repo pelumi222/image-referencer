@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ImageAnalysis, SearchImage, SearchResponse } from "@/lib/search";
-import { colorTagsFromPalette, fetchRemoteImage, prepareImage, toSmallJpeg } from "@/lib/image";
+import { fetchRemoteImage, prepareImage, toSmallJpeg } from "@/lib/image";
 import { useStore } from "./Store";
 import { Chip } from "./Inspector";
 import SourcesPanel, { sourcesOff } from "./SourcesPanel";
@@ -194,18 +194,17 @@ export default function DiscoverView() {
         setReference({ src: prepared.src, palette: prepared.palette, analysis });
         startFeed(analysis.queries, "your reference", { googleCount: 2, first: lens });
       } else {
-        // Fall back to a colour-based search if image analysis isn't available
-        const colors = colorTagsFromPalette(prepared.palette);
+        // Without analysis we don't guess from colours alone: that gives unrelated results.
+        // Show Google Lens look-alikes if available, otherwise explain what's missing.
         const note =
           res.status === 503
-            ? "Image analysis isn't switched on yet, so these results only match the colours."
-            : json.error;
+            ? "Image analysis isn't switched on yet, so we can't read this photo's clothes, pose, composition and mood."
+            : json.error || "Couldn't analyse that image.";
         setReference({ src: prepared.src, palette: prepared.palette, note });
-        startFeed(
-          [`${colors.join(" ")} outfit`, `${colors[0]} fashion editorial`, `${colors[0]} street style`, `${colors.join(" ")} clothing`],
-          "your reference",
-          { googleCount: 1, first: lens },
-        );
+        runId.current++;
+        feed.current = null;
+        setResults(lens);
+        setExhausted(true);
       }
     } catch {
       setError("Could not read that image.");
