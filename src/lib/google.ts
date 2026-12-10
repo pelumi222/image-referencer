@@ -30,7 +30,8 @@ type ImagesResult = {
 export async function googleImages(q: string, page: number) {
   const url = new URL(API);
   url.searchParams.set("engine", "google_images");
-  url.searchParams.set("q", fashionQuery(q));
+  // The whole web, not just fashion sites: the query itself comes from the user or the fashion analysis
+  url.searchParams.set("q", q);
   url.searchParams.set("ijn", String(page - 1));
   url.searchParams.set("safe", "active");
   url.searchParams.set("api_key", process.env.SERPAPI_KEY!);

@@ -3,6 +3,8 @@ import { z } from "zod";
 /** The analysis schema and instructions, shared by every analyser. */
 
 const short = (what: string) => z.string().describe(`${what}. A few plain words.`);
+const crit = (n: number, what: string) =>
+  z.array(z.string()).describe(`Exactly ${n} distinct search criteria about ${what}. 1 to 4 plain words each.`);
 
 export const AnalysisSchema = z.object({
   garments: z
@@ -35,6 +37,15 @@ export const AnalysisSchema = z.object({
     feeling: short("Emotional feeling, e.g. 'melancholic', 'confident'"),
     summary: z.string().describe("One sentence on the overall mood"),
   }),
+  criteria: z
+    .object({
+      clothes: crit(10, "garments, cuts, fabrics, textures, colours and details, e.g. 'draped linen sheet', 'turban wrap'"),
+      pose: crit(8, "body position, limbs, gaze and energy, e.g. 'slumped reclining pose', 'head tilted back'"),
+      composition: crit(10, "framing, crop, angle, background, negative space and props, e.g. 'strong negative space', 'tight crop at chest'"),
+      light: crit(6, "light quality, direction and colour palette, e.g. 'chiaroscuro', 'muted earth palette'"),
+      mood: crit(6, "emotional tone and atmosphere, e.g. 'melancholic', 'hushed stillness'"),
+    })
+    .describe("40 search criteria in total: exactly 10 clothes, 8 pose, 10 composition, 6 light and colour, 6 mood"),
   designers: z
     .array(
       z.object({
@@ -46,9 +57,9 @@ export const AnalysisSchema = z.object({
   queries: z
     .array(z.string())
     .describe(
-      "8 distinct image-search queries, 3 to 6 words each, built from the analysis: " +
-        "3 from the key garments (silhouette + fabric + colour), 2 combining the pose with the clothes, " +
-        "1 from the composition, 2 from the mood (lighting, colour grade, atmosphere). Most important first.",
+      "12 distinct image-search queries, 3 to 6 words each, each combining 2 or 3 of the 40 criteria across groups " +
+        "(e.g. 'draped linen editorial chiaroscuro'): 4 led by the clothes, 3 combining pose with clothes, " +
+        "2 from the composition, 3 from light and mood. Most important first.",
     ),
   styleTags: z.array(z.string()).describe("3 to 6 lowercase style tags, e.g. streetwear, y2k, minimalist"),
   colorTags: z.array(z.string()).describe("2 to 4 lowercase colour names that dominate the look"),
@@ -60,8 +71,9 @@ Work in this order:
 2. The composition: framing, crop, camera angle and background.
 3. The model's pose: body position, gaze and energy.
 4. The mood: lighting, colour grade, atmosphere and feeling.
-5. Designer match: name 1 to 3 designers or fashion houses whose runway collections this look most resembles, based on the clothes and mood. This is a style comparison, not a claim about who made the garments.
-Then write image-search queries from that analysis that would find fashion photos matching the same clothes, pose, composition and mood.
+5. 40 search criteria, each 1 to 4 plain words that an image search understands: 10 about the clothes, 8 about the pose and body, 10 about the composition, 6 about light and colour, 6 about the mood. Make each one specific and distinct.
+6. Designer match: name 1 to 3 designers or fashion houses whose runway collections this look most resembles, based on the clothes and mood. This is a style comparison, not a claim about who made the garments.
+Then write image-search queries that combine criteria from different groups that would find fashion photos matching the same clothes, pose, composition and mood.
 In the queries use plain descriptive words a fashion image search understands, with no brand names. Never name or identify the person in the photo. Describe only what you can see.`;
 
 export const MEDIA_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;

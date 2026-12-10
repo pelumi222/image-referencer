@@ -6,6 +6,7 @@ import { fetchRemoteImage, prepareImage, toSmallJpeg } from "@/lib/image";
 import { useStore } from "./Store";
 import { Chip } from "./Inspector";
 import SourcesPanel, { sourcesOff } from "./SourcesPanel";
+import { type RankContext, contextFromAnalysis, contextFromKeyword, rankBatch } from "@/lib/rank";
 
 type Provider = "search" | "google";
 /** `only` limits a stream to one source, e.g. Vogue Runway for designer names. */
@@ -18,6 +19,10 @@ type Feed = {
   /** next page to fetch per query, or 0 when that query has no more */
   pages: number[];
   cursor: number;
+  /** rotation through the web-wide Google streams */
+  gcursor: number;
+  /** what the ranking layer scores results against */
+  ctx: RankContext;
 };
 
 type Reference = { src: string; palette: string[]; analysis?: ImageAnalysis; note?: string };
@@ -65,13 +70,18 @@ export default function DiscoverView() {
     const id = runId.current;
     setLoading(true);
     try {
-      // Fetch the next page of up to 3 queries at once, rotating through all of them
-      // Designer streams (Vogue Runway) always run, in parallel with up to 3 other sources
+      // Every batch runs in parallel: designer streams (Vogue Runway) always,
+      // plus 2 web-wide Google queries and 3 curated-source queries, rotating through all of them
       const pinned = live.filter((i) => f.streams[i].only);
-      const others = live.filter((i) => !f.streams[i].only);
+      const web = live.filter((i) => !f.streams[i].only && f.streams[i].provider === "google");
+      const others = live.filter((i) => !f.streams[i].only && f.streams[i].provider !== "google");
       const batch: number[] = [...pinned];
-      for (let k = 0; k < Math.min(3, others.length); k++) batch.push(others[(f.cursor + k) % others.length]);
-      f.cursor = (f.cursor + batch.length - pinned.length) % Math.max(1, others.length);
+      const nWeb = Math.min(2, web.length);
+      const nOthers = Math.min(3, others.length);
+      for (let k = 0; k < nWeb; k++) batch.push(web[(f.gcursor + k) % web.length]);
+      for (let k = 0; k < nOthers; k++) batch.push(others[(f.cursor + k) % others.length]);
+      f.gcursor = (f.gcursor + nWeb) % Math.max(1, web.length);
+      f.cursor = (f.cursor + nOthers) % Math.max(1, others.length);
       const errors: string[] = [];
       const responses = await Promise.all(
         batch.map(async (qi) => {
@@ -109,7 +119,8 @@ export default function DiscoverView() {
         ...interleave([...(f.extra ? [f.extra] : []), ...responses.filter((_, k) => !f.streams[batch[k]].only)]),
       ];
       f.extra = undefined;
-      const fresh = mixed.filter((r) => !seen.current.has(r.id) && seen.current.add(r.id));
+      // The ranking layer: drop junk and duplicates, best matches to the top of each screenful
+      const fresh = rankBatch(mixed, f.ctx, seen.current);
       setResults((prev) => [...prev, ...fresh]);
       setExhausted(f.pages.every((p) => p === 0));
     } catch (e) {
@@ -120,29 +131,30 @@ export default function DiscoverView() {
   }, [loading]);
 
   /**
-   * Start a new results feed. Google Images (when set up) gets the first `googleCount` queries,
-   * our approved sources get all of them. `first` results (e.g. Google Lens matches) lead the feed.
+   * Start a new results feed. Every query goes to Google Images (the whole web, when set up)
+   * and to our approved sources. `first` results (e.g. Google Lens matches) lead the feed.
    * Search procedure for a reference photo: matched designers go to Vogue Runway first,
    * then the analysis queries fill in from the other fashion sources.
    */
   function startFeed(
     queries: string[],
     label: string,
-    opts: { googleCount?: number; first?: SearchImage[]; designers?: string[] } = {},
+    ctx: RankContext,
+    opts: { first?: SearchImage[]; designers?: string[] } = {},
   ) {
     runId.current++;
     const vogue: Stream[] = sourcesOff().includes("vogue")
       ? []
       : (opts.designers ?? []).map((d) => ({ q: d, provider: "search" as const, only: "vogue" }));
     const google: Stream[] = googleOn
-      ? queries.slice(0, opts.googleCount ?? 1).map((q) => ({ q, provider: "google" as const }))
+      ? queries.map((q) => ({ q, provider: "google" as const }))
       : [];
     const streams: Stream[] = [...vogue, ...google, ...queries.map((q) => ({ q, provider: "search" as const }))];
     // With designer streams, Vogue leads and `first` results join the first batch; otherwise they lead.
     const first = opts.first ?? [];
-    const lead = vogue.length ? [] : first;
-    feed.current = { streams, pages: streams.map(() => 1), cursor: 0, extra: vogue.length ? first : undefined };
-    seen.current = new Set(lead.map((r) => r.id));
+    seen.current = new Set();
+    const lead = vogue.length ? [] : rankBatch(first, ctx, seen.current);
+    feed.current = { streams, pages: streams.map(() => 1), cursor: 0, gcursor: 0, ctx, extra: vogue.length ? first : undefined };
     setResults(lead);
     setError(null);
     setLoading(false);
@@ -175,6 +187,7 @@ export default function DiscoverView() {
     startFeed(
       [query, `${query} outfit`, `${query} street style`, `${query} editorial`, `${query} details`],
       `“${query}”`,
+      contextFromKeyword(query),
     );
   }
 
@@ -217,8 +230,7 @@ export default function DiscoverView() {
       if (res.ok) {
         const analysis = json as ImageAnalysis;
         setReference({ src: prepared.src, palette: prepared.palette, analysis });
-        startFeed(analysis.queries, "your reference", {
-          googleCount: 2,
+        startFeed(analysis.queries, "your reference", contextFromAnalysis(analysis), {
           first: lens,
           designers: (analysis.designers ?? []).map((d) => d.name),
         });
@@ -310,6 +322,7 @@ export default function DiscoverView() {
             startFeed(
               feed.current.streams.filter((st) => st.provider === "search" && !st.only).map((st) => st.q),
               title,
+              feed.current.ctx,
             )
           }
         />
@@ -594,6 +607,41 @@ function AnalysisBreakdown({ analysis }: { analysis: ImageAnalysis }) {
         </p>
       </div>
     </div>
+    {analysis.criteria && <Criteria criteria={analysis.criteria} />}
+    </div>
+  );
+}
+
+const CRITERIA_GROUPS = [
+  ["clothes", "Clothes"],
+  ["pose", "Pose and body"],
+  ["composition", "Composition"],
+  ["light", "Light and colour"],
+  ["mood", "Mood"],
+] as const;
+
+/** The 40 search criteria read from the reference, grouped */
+function Criteria({ criteria }: { criteria: NonNullable<ImageAnalysis["criteria"]> }) {
+  const total = Object.values(criteria).reduce((n, l) => n + l.length, 0);
+  return (
+    <div className="mt-4 border-t border-mist/70 pt-3">
+      <p className="caption mb-2 text-neutral-500">
+        {"{05}"} {total} search criteria → used to search and rank every result
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {CRITERIA_GROUPS.map(([key, label]) => (
+          <div key={key} className="min-w-0 border-l border-mist/70 pl-3">
+            <p className="caption mb-1 text-neutral-500">
+              {label} ({criteria[key].length})
+            </p>
+            <ol className="space-y-0.5 text-xs text-ink">
+              {criteria[key].map((c, i) => (
+                <li key={i}>{c}</li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
