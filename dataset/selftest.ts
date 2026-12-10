@@ -1,9 +1,9 @@
 /** Checks duplicate detection and first-pass labels with no network: npm run dataset:selftest */
-import { mkdtempSync } from "node:fs";
+import { appendFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { Store, dhash, sha256, type Record } from "./store";
+import { Store, dhash, fileName, sha256, type Record } from "./store";
 import { autoLabels } from "./vocab";
 import { licenceForImage } from "./licences";
 
@@ -22,12 +22,20 @@ async function main() {
   const aSmaller = await sharp(a).resize(300).jpeg({ quality: 45 }).toBuffer();
   const b = await picture(`<rect x="40" y="40" width="140" height="420" fill="#222"/><circle cx="300" cy="120" r="60" fill="#448"/>`);
 
-  const store = new Store(mkdtempSync(path.join(tmpdir(), "dataset-selftest-")));
+  const dir = mkdtempSync(path.join(tmpdir(), "dataset-selftest-"));
+  const store = await Store.open(dir);
   store.add({ id: "a", sha256: sha256(a), dhash: await dhash(a) } as Record);
 
-  check("same file is caught as an exact copy", store.sha.has(sha256(a)));
-  check("resized, re-compressed copy is caught as a look-alike", store.isNearDuplicate(await dhash(aSmaller)));
-  check("a different picture is kept", !store.isNearDuplicate(await dhash(b)));
+  // store.duplicate is the check the collector runs before saving each image
+  check("same id is skipped as already seen", store.duplicate("a", "x", "0000000000000000") === "seen");
+  check("same file under a new id is caught as an exact copy", store.duplicate("a2", sha256(a), await dhash(a)) === "exact");
+  check("resized, re-compressed copy is caught as a look-alike", store.duplicate("a3", sha256(aSmaller), await dhash(aSmaller)) === "lookalike");
+  check("a different picture is kept", store.duplicate("b", sha256(b), await dhash(b)) === null);
+
+  appendFileSync(store.manifestPath, '{"id":"half-writ');
+  const reopened = await Store.open(dir);
+  check("a half-written manifest line is skipped on reopen", reopened.skippedLines === 1 && reopened.ids.has("a"));
+  check("ids that clean up to the same name get different files", fileName("x/1") !== fileName("x?1"));
 
   const l1 = autoLabels("Evening dress, House of Worth, silk satin with lace, 1895 (The Met)");
   check("finds garment, fabric, designer and decade", l1.garments.includes("evening dress") && l1.fabrics.includes("lace") && l1.designers.includes("Worth") && l1.era === "1890s");

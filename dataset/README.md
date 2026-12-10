@@ -16,12 +16,12 @@ npm install
 npm run dataset:selftest                     # checks the cleaning works, no internet needed
 npm run dataset:collect -- --limit 500       # adds up to 500 new images to dataset/data
 npm run dataset:report                       # counts by source, licence, era, garment
-npm run dataset:report -- --labels           # writes dataset/data/labels.csv for hand labelling
+npm run dataset:report -- --labels           # adds new images to dataset/data/labels.csv; your edits are kept
 ```
 
 Useful options for `dataset:collect`: `--out /Volumes/MyDrive/fashion-dataset` to store the set on an external drive, `--sources met,rijksmuseum`, `--pages 5`, `--queries "bias cut,tailoring"`, and `--include-review`.
 
-You can stop it at any time and run it again: images already in the manifest are skipped.
+You can stop it at any time and run it again: images already in the manifest are skipped. Run one collector per dataset folder at a time. Source keys are read from `.env.local`, the same file the app uses.
 
 ## Disk space
 

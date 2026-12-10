@@ -1,7 +1,8 @@
-/** The dataset on disk: images/<source>/<id>.jpg plus one line per image in manifest.jsonl. */
+/** The dataset on disk: images/<source>/<file>.jpg plus one line per image in manifest.jsonl. */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, appendFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, appendFileSync } from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import sharp from "sharp";
 import type { Trainable } from "./licences";
 
@@ -21,8 +22,9 @@ export type Record = {
   credit: string;
   /** Page the image came from */
   link: string;
-  /** Image URL that was downloaded */
+  /** Image URL that was actually downloaded */
   imageUrl: string;
+  /** The image's own licence when the source reports it, otherwise the source's */
   licence: string;
   trainable: Trainable;
   /** Search term that found it */
@@ -33,38 +35,69 @@ export type Record = {
 
 export const MIN_SIDE = 256;
 export const MAX_SIDE = 1024;
-/** Two images whose look-alike fingerprints differ in this many bits or fewer are treated as the same picture. */
+/**
+ * Two images whose look-alike fingerprints differ in this many bits or fewer are treated as the same picture.
+ * 4 of 64 is a common, strict setting: it catches resized and re-saved copies while keeping different photos.
+ */
 export const NEAR_DUPLICATE_BITS = 4;
+/**
+ * The 16 hex digits of a fingerprint split into 5 bands. Two fingerprints within 4 bits of each other
+ * share at least one whole band, so only images sharing a band need comparing (fast at millions of images).
+ */
+const BANDS: [number, number][] = [[0, 4], [4, 7], [7, 10], [10, 13], [13, 16]];
 
-export function safeName(id: string): string {
-  return id.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
+/** File name for an id: readable part plus a short hash, so two ids never share a file. */
+export function fileName(id: string): string {
+  const readable = id.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80);
+  return `${readable}-${createHash("sha1").update(id).digest("hex").slice(0, 10)}.jpg`;
 }
+
+export type Duplicate = "seen" | "exact" | "lookalike" | null;
 
 export class Store {
   readonly manifestPath: string;
   readonly ids = new Set<string>();
   readonly sha = new Set<string>();
-  private hashes: [number, number][] = [];
+  private bands = new Map<string, string[]>();
+  skippedLines = 0;
 
-  constructor(readonly dir: string) {
+  private constructor(readonly dir: string) {
     mkdirSync(path.join(dir, "images"), { recursive: true });
     this.manifestPath = path.join(dir, "manifest.jsonl");
-    for (const r of readManifest(dir)) this.remember(r);
+  }
+
+  static async open(dir: string): Promise<Store> {
+    const store = new Store(dir);
+    store.skippedLines = await forEachRecord(dir, (r) => store.remember(r));
+    return store;
   }
 
   private remember(r: Pick<Record, "id" | "sha256" | "dhash">) {
     this.ids.add(r.id);
     this.sha.add(r.sha256);
-    this.hashes.push(splitHash(r.dhash));
+    BANDS.forEach(([a, b], i) => {
+      const key = `${i}:${r.dhash.slice(a, b)}`;
+      const list = this.bands.get(key);
+      if (list) list.push(r.dhash);
+      else this.bands.set(key, [r.dhash]);
+    });
   }
 
-  /** True when a look-alike image is already in the set. */
   isNearDuplicate(dhash: string): boolean {
-    const [a, b] = splitHash(dhash);
-    for (const [x, y] of this.hashes) {
-      if (popcount(a ^ x) + popcount(b ^ y) <= NEAR_DUPLICATE_BITS) return true;
+    for (const [i, [a, b]] of BANDS.entries()) {
+      for (const other of this.bands.get(`${i}:${dhash.slice(a, b)}`) ?? []) {
+        if (hamming(dhash, other) <= NEAR_DUPLICATE_BITS) return true;
+      }
     }
     return false;
+  }
+
+  /** Why an image would be a duplicate of one already in the set, or null if it is new. */
+  duplicate(id: string, sha: string, dhash: string): Duplicate {
+    if (this.ids.has(id)) return "seen";
+    if (this.sha.has(sha)) return "exact";
+    if (this.isNearDuplicate(dhash)) return "lookalike";
+    return null;
   }
 
   add(r: Record) {
@@ -77,13 +110,24 @@ export class Store {
   }
 }
 
-export function readManifest(dir: string): Record[] {
+/**
+ * Streams the manifest one line at a time (it can hold millions of images).
+ * Returns how many lines were unreadable, e.g. a half-written last line after a crash; those are skipped.
+ */
+export async function forEachRecord(dir: string, fn: (r: Record) => void): Promise<number> {
   const p = path.join(dir, "manifest.jsonl");
-  if (!existsSync(p)) return [];
-  return readFileSync(p, "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as Record);
+  if (!existsSync(p)) return 0;
+  let bad = 0;
+  const lines = createInterface({ input: createReadStream(p, "utf8"), crlfDelay: Infinity });
+  for await (const line of lines) {
+    if (!line.trim()) continue;
+    try {
+      fn(JSON.parse(line) as Record);
+    } catch {
+      bad++;
+    }
+  }
+  return bad;
 }
 
 export function sha256(buf: Buffer): string {
@@ -98,12 +142,14 @@ export async function dhash(buf: Buffer): Promise<string> {
   return BigInt("0b" + bits).toString(16).padStart(16, "0");
 }
 
-function splitHash(hex: string): [number, number] {
-  return [parseInt(hex.slice(0, 8), 16) >>> 0, parseInt(hex.slice(8, 16), 16) >>> 0];
-}
-
-function popcount(n: number): number {
-  n = n - ((n >>> 1) & 0x55555555);
-  n = (n & 0x33333333) + ((n >>> 2) & 0x33333333);
-  return (((n + (n >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+function hamming(a: string, b: string): number {
+  let n = 0;
+  for (let i = 0; i < 16; i++) {
+    let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    while (x) {
+      n += x & 1;
+      x >>= 1;
+    }
+  }
+  return n;
 }
