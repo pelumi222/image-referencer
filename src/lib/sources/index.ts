@@ -4,6 +4,7 @@ import { europeana, galliera, momuArtsDeco } from "./europeana";
 import { getty, launchmetrics, openverse, pixabay, unsplash } from "./photo";
 import { fitMuseum, kci, metLibrary } from "./scraped";
 import { archivePdf } from "./archivepdf";
+import { newsOutlets } from "./news";
 import { googleArts, lookbook, sparc, tagwalk, vogueRunway } from "./runway";
 
 /** Every approved source, in the order the feed mixes them. */
@@ -18,6 +19,7 @@ export const SOURCES: SourceDef[] = [
   archivePdf,
   vogueRunway,
   googleArts,
+  newsOutlets,
   galliera,
   momuArtsDeco,
   parisMusees,
