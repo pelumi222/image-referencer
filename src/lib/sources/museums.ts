@@ -25,15 +25,22 @@ export const met: SourceDef = {
     url.searchParams.set("departmentId", "8");
     url.searchParams.set("hasImages", "true");
     url.searchParams.set("q", coreQuery(q));
-    url.searchParams.set("offset", String((page - 1) * PAGE_SIZE));
-    url.searchParams.set("limit", String(PAGE_SIZE));
+    // Many Costume Institute pieces are still in copyright and come without an image, so look at 3x as many
+    const batch = PAGE_SIZE * 3;
+    url.searchParams.set("offset", String((page - 1) * batch));
+    url.searchParams.set("limit", String(batch));
     const found = await getJson<{ total: number; objectIDs: number[] | null }>(url);
     const ids = found.objectIDs ?? [];
-    const objects = await mapSettled(ids, (id) =>
-      getJson<MetObject>(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`),
+    const objects = await mapSettled(
+      ids,
+      (id) =>
+        getJson<MetObject>(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`, {
+          next: { revalidate: 604800 },
+        }),
+      12,
     );
     return {
-      hasMore: page * PAGE_SIZE < found.total,
+      hasMore: page * batch < found.total,
       results: objects
         .filter((o) => o.primaryImageSmall)
         .map(

@@ -58,7 +58,7 @@ const KCI = "https://www.kci.or.jp";
 async function kciCatalogue(): Promise<KciItem[]> {
   return cached("kci-all", DAY, async () => {
     const index = await getHtml(`${KCI}/en/archives/digital_archives/`, { next: { revalidate: 86400 } });
-    const decades = [...new Set([...index.matchAll(/\/en\/archives\/digital_archives\/([^/"#?]+)\/"/g)].map((m) => m[1]))];
+    const decades = [...new Set([...index.matchAll(/\/en\/archives\/digital_archives\/([^/"#?]+)\/(?:index\.html)?"/g)].map((m) => m[1]))];
     const pages = await Promise.all(
       decades.map((d) =>
         getHtml(`${KCI}/en/archives/digital_archives/${d}/`, { next: { revalidate: 86400 } })
