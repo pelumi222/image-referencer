@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ImageAnalysis, SearchImage, SearchResponse } from "@/lib/search";
-import { colorTagsFromPalette, fetchRemoteImage, prepareImage } from "@/lib/image";
+import { colorTagsFromPalette, fetchRemoteImage, prepareImage, toSmallJpeg } from "@/lib/image";
 import { useStore } from "./Store";
 import { Chip } from "./Inspector";
 import SourcesPanel, { sourcesOff } from "./SourcesPanel";
 
+type Provider = "search" | "google";
+type Stream = { q: string; provider: Provider };
+
 type Feed = {
-  queries: string[];
+  streams: Stream[];
   /** next page to fetch per query, or 0 when that query has no more */
   pages: number[];
   cursor: number;
@@ -41,6 +44,15 @@ export default function DiscoverView() {
   const [showSources, setShowSources] = useState(false);
 
   const savedUrls = new Set(library.map((p) => p.sourceUrl));
+  const [googleOn, setGoogleOn] = useState(false);
+
+  // Google Images / Lens are only used when the server has a SerpApi key
+  useEffect(() => {
+    fetch("/api/google/status")
+      .then((r) => r.json())
+      .then((j: { enabled?: boolean }) => setGoogleOn(Boolean(j.enabled)))
+      .catch(() => {});
+  }, []);
 
   const loadMore = useCallback(async () => {
     const f = feed.current;
@@ -54,19 +66,31 @@ export default function DiscoverView() {
       const batch: number[] = [];
       for (let k = 0; k < Math.min(3, live.length); k++) batch.push(live[(f.cursor + k) % live.length]);
       f.cursor = (f.cursor + batch.length) % Math.max(1, live.length);
+      const errors: string[] = [];
       const responses = await Promise.all(
         batch.map(async (qi) => {
-          const off = sourcesOff().join(",");
-          const res = await fetch(
-            `/api/search?q=${encodeURIComponent(f.queries[qi])}&page=${f.pages[qi]}${off ? `&off=${off}` : ""}`,
-          );
-          const json = (await res.json()) as SearchResponse & { error?: string };
-          if (!res.ok) throw new Error(json.error || "Search failed");
-          f.pages[qi] = json.hasMore ? f.pages[qi] + 1 : 0;
-          return json.results;
+          const { q, provider } = f.streams[qi];
+          try {
+            const off = provider === "search" ? sourcesOff().join(",") : "";
+            const res = await fetch(
+              `/api/${provider}?q=${encodeURIComponent(q)}&page=${f.pages[qi]}${off ? `&off=${off}` : ""}`,
+            );
+            const json = (await res.json()) as SearchResponse & { error?: string };
+            if (!res.ok) throw new Error(json.error || "Search failed");
+            f.pages[qi] = json.hasMore ? f.pages[qi] + 1 : 0;
+            return json.results;
+          } catch (e) {
+            // One source failing shouldn't stop the others
+            f.pages[qi] = 0;
+            errors.push(e instanceof Error ? e.message : "Search failed");
+            return [];
+          }
         }),
       );
       if (id !== runId.current) return;
+      if (errors.length === batch.length && f.pages.every((p) => p === 0) && seen.current.size === 0) {
+        throw new Error(errors[0]);
+      }
       // Interleave results from each query so the feed mixes them
       const mixed: SearchImage[] = [];
       const max = Math.max(...responses.map((r) => r.length));
@@ -81,21 +105,33 @@ export default function DiscoverView() {
     }
   }, [loading]);
 
-  function startFeed(queries: string[], label: string) {
+  /**
+   * Start a new results feed. Google Images (when set up) gets the first `googleCount` queries,
+   * our approved sources get all of them. `first` results (e.g. Google Lens matches) lead the feed.
+   */
+  function startFeed(queries: string[], label: string, opts: { googleCount?: number; first?: SearchImage[] } = {}) {
     runId.current++;
-    feed.current = { queries, pages: queries.map(() => 1), cursor: 0 };
-    seen.current = new Set();
-    setResults([]);
+    const google: Stream[] = googleOn
+      ? queries.slice(0, opts.googleCount ?? 1).map((q) => ({ q, provider: "google" as const }))
+      : [];
+    const streams: Stream[] = [...google, ...queries.map((q) => ({ q, provider: "search" as const }))];
+    feed.current = { streams, pages: streams.map(() => 1), cursor: 0 };
+    const first = opts.first ?? [];
+    seen.current = new Set(first.map((r) => r.id));
+    setResults(first);
     setError(null);
     setLoading(false);
     setExhausted(false);
     setTitle(label);
+    setKick((k) => k + 1);
   }
 
   // Kick off the first page whenever a new feed starts
+  const [kick, setKick] = useState(0);
   useEffect(() => {
-    if (feed.current && results.length === 0 && !loading && !error) loadMore();
-  }, [title, reference, results.length, loading, error, loadMore]);
+    if (kick && feed.current && !loading) loadMore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kick]);
 
   // Infinite scroll
   useEffect(() => {
@@ -117,7 +153,23 @@ export default function DiscoverView() {
     );
   }
 
-  async function searchByImage(blob: Blob) {
+  /** Google Lens visual matches for a photo (by its web address, or uploaded as a small JPEG). */
+  async function lensMatches(target: { url: string } | { image: string }): Promise<SearchImage[]> {
+    if (!googleOn) return [];
+    try {
+      const res = await fetch("/api/google/lens", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(target),
+      });
+      if (!res.ok) return [];
+      return ((await res.json()) as SearchResponse).results;
+    } catch {
+      return [];
+    }
+  }
+
+  async function searchByImage(blob: Blob, webUrl?: string) {
     setError(null);
     setAnalyzing(true);
     runId.current++;
@@ -127,16 +179,20 @@ export default function DiscoverView() {
       const prepared = await prepareImage(blob);
       setReference({ src: prepared.src, palette: prepared.palette });
       setTitle("your reference");
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: prepared.src }),
-      });
+      // Ask Google Lens for look-alikes and Claude for the mood, at the same time
+      const [lens, res] = await Promise.all([
+        lensMatches(webUrl ? { url: webUrl } : { image: await toSmallJpeg(prepared.src) }),
+        fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: prepared.src }),
+        }),
+      ]);
       const json = await res.json();
       if (res.ok) {
         const analysis = json as ImageAnalysis;
         setReference({ src: prepared.src, palette: prepared.palette, analysis });
-        startFeed(analysis.queries, "your reference");
+        startFeed(analysis.queries, "your reference", { googleCount: 2, first: lens });
       } else {
         // Fall back to a colour-based search if image analysis isn't available
         const colors = colorTagsFromPalette(prepared.palette);
@@ -148,6 +204,7 @@ export default function DiscoverView() {
         startFeed(
           [`${colors.join(" ")} outfit`, `${colors[0]} fashion editorial`, `${colors[0]} street style`, `${colors.join(" ")} clothing`],
           "your reference",
+          { googleCount: 1, first: lens },
         );
       }
     } catch {
@@ -172,7 +229,7 @@ export default function DiscoverView() {
   async function similar(r: SearchImage) {
     try {
       scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
-      await searchByImage(await fetchRemoteImage(r.thumb));
+      await searchByImage(await fetchRemoteImage(r.thumb), r.full);
     } catch {
       setError("Could not load that image.");
     }
@@ -219,7 +276,14 @@ export default function DiscoverView() {
       {showSources && (
         <SourcesPanel
           onClose={() => setShowSources(false)}
-          onChange={() => title && feed.current && startFeed(feed.current.queries, title)}
+          onChange={() =>
+            title &&
+            feed.current &&
+            startFeed(
+              feed.current.streams.filter((st) => st.provider === "search").map((st) => st.q),
+              title,
+            )
+          }
         />
       )}
 
@@ -286,41 +350,44 @@ export default function DiscoverView() {
       <div className="px-6 py-5">
         {/* Empty state */}
         {!title && !analyzing && (
-          <div className="mist relative -mx-6 -mt-5 flex min-h-[calc(100vh-80px)] flex-col items-center justify-center overflow-hidden px-6 text-center">
-            <p className="caption absolute top-8 hidden text-neutral-600 md:block">Image Referencer®</p>
-            <h2 className="fade-type text-3xl leading-[1.05] tracking-tight md:text-6xl">
-              Find the Mood.
-              <br />
-              Keep the Reference.
-            </h2>
-            <p className="fade-type mirror mt-1 hidden select-none text-6xl leading-[1.05] tracking-tight opacity-25 md:block" aria-hidden>
-              Keep the Reference.
+          <div className="smoke relative -mx-6 -mt-5 flex min-h-[calc(100vh-80px)] flex-col items-center justify-center overflow-hidden px-6 text-center">
+            <p className="caption absolute top-8 hidden text-neutral-600 md:block">Image Referencer® — Visual search</p>
+
+            {/* Frosted drop frame, with the headline running across it */}
+            <div className="relative flex items-center justify-center">
+              <button
+                onClick={() => fileInput.current?.click()}
+                className="glass flex aspect-[3/4] w-44 flex-col items-center justify-end pb-4 text-paper/80 transition hover:text-paper md:w-52"
+                aria-label="Search by image"
+              >
+                <span className="caption">{"{ Drop a photo }"}</span>
+              </button>
+              <h2 className="dot-type pointer-events-none absolute whitespace-nowrap text-5xl font-medium leading-none tracking-tight md:text-8xl">
+                Find the Mood
+              </h2>
+            </div>
+
+            <p className="mt-8 text-xl tracking-tight text-paper/85 md:text-2xl">Keep the reference.</p>
+            <p className="caption mt-3 max-w-xs text-paper/60">
+              Type a keyword, or drop a photo anywhere on this page
             </p>
-            <p className="mt-6 max-w-md text-sm text-neutral-700">
-              Type a keyword, or drop a photo anywhere. Hundreds of images in the same mood, collected on an endless canvas.
-            </p>
-            <button
-              onClick={() => fileInput.current?.click()}
-              className="mt-8 border border-ink/40 bg-paper/40 px-6 py-3 text-sm text-ink hover:bg-paper/80"
-            >
-              {"{ Search by image }"}
-            </button>
-            <div className="mt-8 flex max-w-xl flex-wrap justify-center gap-x-4 gap-y-2">
+
+            <div className="mt-10 flex max-w-xl flex-wrap justify-center gap-x-4 gap-y-2">
               {STARTERS.map((s) => (
-                <button key={s} onClick={() => searchKeyword(s)} className="caption text-neutral-700 hover:text-ink">
+                <button key={s} onClick={() => searchKeyword(s)} className="caption text-neutral-600 hover:text-ink">
                   {s}
                 </button>
               ))}
             </div>
             <p className="caption absolute bottom-6 left-6 hidden text-left text-neutral-600 md:block">
-              Visual search
+              {"{IMG_REF}"}
               <br />
-              for fashion references
+              Collected, not copied
             </p>
             <p className="caption absolute bottom-6 right-6 hidden text-right text-neutral-600 md:block">
-              {"{MSC_001}"}
+              Mood boards
               <br />
-              Built for collecting
+              on an endless canvas
             </p>
           </div>
         )}

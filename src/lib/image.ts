@@ -135,3 +135,14 @@ export function downloadPhoto(photo: { id: string; src: string; sourceUrl?: stri
   }
   a.click();
 }
+
+/** Re-encode an image as a small JPEG data URL (for services with upload size limits). */
+export async function toSmallJpeg(src: string, maxSide = 800, quality = 0.8) {
+  const img = await loadImage(src);
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", quality);
+}
