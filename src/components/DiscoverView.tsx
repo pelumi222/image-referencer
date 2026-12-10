@@ -198,7 +198,7 @@ export default function DiscoverView() {
         const colors = colorTagsFromPalette(prepared.palette);
         const note =
           res.status === 503
-            ? "Mood analysis isn't set up yet, so these results only match the colours. Add ANTHROPIC_API_KEY to turn it on."
+            ? "Image analysis isn't switched on yet, so these results only match the colours."
             : json.error;
         setReference({ src: prepared.src, palette: prepared.palette, note });
         startFeed(
@@ -399,10 +399,10 @@ export default function DiscoverView() {
             <img src={reference.src} alt="Your reference" className="h-36 w-28 shrink-0 object-cover" />
             <div className="min-w-0 flex-1 text-sm">
               {analyzing ? (
-                <p className="text-neutral-500">Reading the mood of your image…</p>
+                <p className="caption text-neutral-500">Analysing clothes, composition, pose and mood…</p>
               ) : (
                 <>
-                  {reference.analysis && <p className="text-base font-normal">{reference.analysis.mood}</p>}
+                  {reference.analysis && <AnalysisBreakdown analysis={reference.analysis} />}
                   {reference.note && <p className="text-amber-700">{reference.note}</p>}
                   <div className="mt-2 flex gap-1">
                     {reference.palette.map((c) => (
@@ -509,6 +509,47 @@ export default function DiscoverView() {
             .
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+function AnalysisBreakdown({ analysis }: { analysis: ImageAnalysis }) {
+  const { garments, composition, pose, mood } = analysis;
+  const col = "min-w-0 border-l border-mist/70 pl-3";
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={col}>
+        <p className="caption mb-1.5 text-neutral-500">{"{01}"} Clothes</p>
+        <ul className="space-y-1.5">
+          {garments.map((g, i) => (
+            <li key={i}>
+              <span className="text-ink">{g.item}</span>
+              <span className="block text-xs text-neutral-500">
+                {[g.colour, g.fabric, g.silhouette, g.details].filter(Boolean).join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className={col}>
+        <p className="caption mb-1.5 text-neutral-500">{"{02}"} Composition</p>
+        <p className="text-ink">{composition.summary}</p>
+        <p className="mt-1 text-xs text-neutral-500">
+          {[composition.framing, composition.angle, composition.background].join(" · ")}
+        </p>
+      </div>
+      <div className={col}>
+        <p className="caption mb-1.5 text-neutral-500">{"{03}"} Pose</p>
+        <p className="text-ink">{pose.summary}</p>
+        <p className="mt-1 text-xs text-neutral-500">{[pose.body, pose.gaze, pose.energy].join(" · ")}</p>
+      </div>
+      <div className={col}>
+        <p className="caption mb-1.5 text-neutral-500">{"{04}"} Mood</p>
+        <p className="text-ink">{mood.summary}</p>
+        <p className="mt-1 text-xs text-neutral-500">
+          {[mood.lighting, mood.colourGrade, mood.atmosphere, mood.feeling].join(" · ")}
+        </p>
       </div>
     </div>
   );

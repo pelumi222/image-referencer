@@ -21,11 +21,4 @@ export type SearchResponse = {
   bySource?: Record<string, number | string>;
 };
 
-export type ImageAnalysis = {
-  /** Short description of the overall mood */
-  mood: string;
-  /** Several distinct search queries that would find images in this mood */
-  queries: string[];
-  styleTags: string[];
-  colorTags: string[];
-};
+export type { ImageAnalysis } from "./analysis";
