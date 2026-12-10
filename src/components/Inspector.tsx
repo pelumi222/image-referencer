@@ -27,14 +27,14 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
   return (
     <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-l border-neutral-200 bg-white p-4 text-sm">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Reference</h2>
+        <h2 className="font-medium">Reference</h2>
         <button onClick={onClose} className="text-neutral-400 hover:text-neutral-900" aria-label="Close">
           ✕
         </button>
       </div>
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={item.src} alt="" className="max-h-48 w-full rounded-lg object-contain bg-neutral-100" />
+      <img src={item.src} alt="" className="max-h-48 w-full object-contain bg-neutral-100" />
 
       <section>
         <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">Palette</h3>
@@ -44,7 +44,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
               key={c}
               title={`Copy ${c}`}
               onClick={() => navigator.clipboard?.writeText(c)}
-              className="h-8 flex-1 rounded-md border border-black/10"
+              className="h-8 flex-1 border border-black/10"
               style={{ background: c }}
             />
           ))}
@@ -78,7 +78,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Add a tag and press Enter"
-            className="w-full rounded-md border border-neutral-300 px-2 py-1.5 outline-none focus:border-neutral-900"
+            className="w-full border border-neutral-300 px-2 py-1.5 outline-none focus:border-neutral-900"
           />
         </form>
         <div className="mt-2 flex flex-wrap gap-1">
@@ -86,7 +86,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
             <button
               key={s}
               onClick={() => addStyle(s)}
-              className="rounded-full border border-dashed border-neutral-300 px-2 py-0.5 text-xs text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
+              className="border border-dashed border-neutral-300 px-2 py-0.5 text-xs text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
             >
               + {s}
             </button>
@@ -101,7 +101,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
           onChange={(e) => onChange({ note: e.target.value })}
           rows={3}
           placeholder="e.g. love the drape on this sleeve"
-          className="w-full resize-none rounded-md border border-neutral-300 px-2 py-1.5 outline-none focus:border-neutral-900"
+          className="w-full resize-none border border-neutral-300 px-2 py-1.5 outline-none focus:border-neutral-900"
         />
       </section>
 
@@ -110,11 +110,11 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
       <div className="mt-auto flex flex-col gap-2">
         <button
           onClick={() => downloadPhoto(item)}
-          className="rounded-md bg-neutral-900 px-3 py-2 font-medium text-white hover:bg-neutral-700"
+          className="bg-neutral-900 px-3 py-2 font-medium text-white hover:bg-neutral-700"
         >
           Download
         </button>
-        <button onClick={onDelete} className="rounded-md border border-red-200 px-3 py-2 text-red-600 hover:bg-red-50">
+        <button onClick={onDelete} className="border border-red-200 px-3 py-2 text-red-600 hover:bg-red-50">
           {deleteLabel}
         </button>
       </div>
@@ -138,11 +138,11 @@ export function Chip({
   return (
     <span
       onClick={onClick}
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs ${
+      className={`inline-flex items-center gap-1 border px-2.5 py-0.5 text-xs ${
         onClick ? "cursor-pointer" : ""
       } ${active ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white text-neutral-700"}`}
     >
-      {swatch && <span className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ background: swatch }} />}
+      {swatch && <span className="h-2.5 w-2.5 border border-black/10" style={{ background: swatch }} />}
       {label}
       {onRemove && (
         <button onClick={onRemove} className="ml-0.5 opacity-50 hover:opacity-100" aria-label={`Remove ${label}`}>

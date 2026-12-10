@@ -23,21 +23,21 @@ function Shell() {
 
   const project = view.kind === "project" ? projects.find((p) => p.id === view.id) : undefined;
   const navBtn = (active: boolean) =>
-    `flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${active ? "bg-neutral-100 font-medium" : "hover:bg-neutral-50"}`;
+    `flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${active ? "bg-neutral-100 font-medium" : "hover:bg-neutral-50"}`;
 
   return (
     <div className="flex h-screen overflow-hidden bg-white text-neutral-900">
       <aside className="flex w-60 shrink-0 flex-col border-r border-neutral-200">
         <div className="px-4 pb-4 pt-5">
-          <h1 className="font-serif text-xl italic tracking-tight">Image Referencer</h1>
+          <h1 className="text-sm font-medium">Image Referencer</h1>
           <p className="text-xs text-neutral-500">Find a mood. Keep it.</p>
         </div>
         <nav className="space-y-0.5 px-2">
           <button className={navBtn(view.kind === "discover")} onClick={() => setView({ kind: "discover" })}>
-            <span className="w-4 text-center">⌕</span> Discover
+            Discover
           </button>
           <button className={navBtn(view.kind === "library")} onClick={() => setView({ kind: "library" })}>
-            <span className="w-4 text-center">▦</span> Library
+            Library
             <span className="ml-auto text-xs text-neutral-400">{library.length}</span>
           </button>
         </nav>
@@ -46,7 +46,7 @@ function Shell() {
           Projects
           <button
             onClick={async () => setView({ kind: "project", id: (await createProject()).id })}
-            className="rounded px-1.5 text-base leading-none text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+            className="px-1.5 text-base leading-none text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
             aria-label="New project"
           >
             +
@@ -57,11 +57,11 @@ function Shell() {
             <div
               key={p.id}
               onClick={() => setView({ kind: "project", id: p.id })}
-              className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
+              className={`group mb-0.5 flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm ${
                 view.kind === "project" && view.id === p.id ? "bg-neutral-100 font-medium" : "hover:bg-neutral-50"
               }`}
             >
-              <div className="grid h-8 w-8 shrink-0 grid-cols-2 gap-px overflow-hidden rounded bg-neutral-100">
+              <div className="grid h-8 w-8 shrink-0 grid-cols-2 gap-px overflow-hidden bg-neutral-100">
                 {p.items.slice(-4).map((i) => {
                   const ph = photoById.get(i.photoId);
                   // eslint-disable-next-line @next/next/no-img-element
@@ -90,7 +90,7 @@ function Shell() {
             <input
               value={project.name}
               onChange={(e) => updateProject(project.id, (p) => ({ ...p, name: e.target.value }))}
-              className="min-w-0 flex-1 rounded-md px-1 text-lg font-semibold outline-none focus:bg-neutral-100"
+              className="min-w-0 flex-1 px-1 text-lg font-medium outline-none focus:bg-neutral-100"
               aria-label="Project name"
             />
             <span className="text-sm text-neutral-400">{project.items.length} photos</span>

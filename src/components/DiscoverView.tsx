@@ -212,16 +212,16 @@ export default function DiscoverView() {
       )}
 
       {/* Search header */}
-      <div className="sticky top-0 z-20 border-b border-neutral-200 bg-white/95 px-6 py-4 backdrop-blur">
+      <div className="sticky top-0 z-20 border-b border-neutral-200 bg-white/95 px-6 py-4">
         <div className="flex flex-wrap items-center gap-3">
           <form
-            className="flex min-w-[280px] flex-1 items-center rounded-full border border-neutral-300 bg-white pl-4 focus-within:border-neutral-900"
+            className="flex min-w-[280px] flex-1 items-center border border-neutral-300 bg-white pl-4 focus-within:border-neutral-900"
             onSubmit={(e) => {
               e.preventDefault();
               searchKeyword(input);
             }}
           >
-            <span className="text-neutral-400">⌕</span>
+            
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -242,12 +242,12 @@ export default function DiscoverView() {
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className="mr-1 rounded-full px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100"
+              className="mr-1 px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100"
               title="Search by image"
             >
-              ◎ Search by image
+              Search by image
             </button>
-            <button className="m-1 rounded-full bg-neutral-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-neutral-700">
+            <button className="m-1 bg-neutral-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-neutral-700">
               Search
             </button>
           </form>
@@ -256,7 +256,7 @@ export default function DiscoverView() {
             <select
               value={targetProjectId ?? ""}
               onChange={(e) => setTargetProjectId(e.target.value)}
-              className="rounded-lg border border-neutral-300 px-2 py-1.5 text-neutral-900"
+              className="border border-neutral-300 px-2 py-1.5 text-neutral-900"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -272,21 +272,21 @@ export default function DiscoverView() {
         {/* Empty state */}
         {!title && !analyzing && (
           <div className="mx-auto max-w-2xl py-16 text-center">
-            <h2 className="font-serif text-4xl italic tracking-tight">Find your mood</h2>
+            <h2 className="text-2xl font-medium">Find your mood</h2>
             <p className="mt-3 text-neutral-500">
               Type a keyword, or upload, drop or paste a photo, and we&apos;ll pull hundreds of images in the same mood.
             </p>
             <button
               onClick={() => fileInput.current?.click()}
-              className="mx-auto mt-8 flex w-full max-w-md flex-col items-center rounded-2xl border-2 border-dashed border-neutral-300 px-6 py-10 text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
+              className="mx-auto mt-8 flex w-full max-w-md flex-col items-center border-2 border-dashed border-neutral-300 px-6 py-10 text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
             >
-              <span className="text-3xl">◎</span>
+              
               <span className="mt-2 font-medium">Search by image</span>
               <span className="text-sm">Click to upload, or drop / paste a photo anywhere</span>
             </button>
             <div className="mt-8 flex flex-wrap justify-center gap-2">
               {STARTERS.map((s) => (
-                <button key={s} onClick={() => searchKeyword(s)} className="rounded-full border border-neutral-300 px-3 py-1 text-sm hover:border-neutral-900">
+                <button key={s} onClick={() => searchKeyword(s)} className="border border-neutral-300 px-3 py-1 text-sm hover:border-neutral-900">
                   {s}
                 </button>
               ))}
@@ -296,9 +296,9 @@ export default function DiscoverView() {
 
         {/* Reference summary */}
         {reference && (
-          <div className="mb-5 flex gap-4 rounded-2xl border border-neutral-200 bg-white p-4">
+          <div className="mb-5 flex gap-4 border border-neutral-200 bg-white p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={reference.src} alt="Your reference" className="h-36 w-28 shrink-0 rounded-lg object-cover" />
+            <img src={reference.src} alt="Your reference" className="h-36 w-28 shrink-0 object-cover" />
             <div className="min-w-0 flex-1 text-sm">
               {analyzing ? (
                 <p className="text-neutral-500">Reading the mood of your image…</p>
@@ -308,7 +308,7 @@ export default function DiscoverView() {
                   {reference.note && <p className="text-amber-700">{reference.note}</p>}
                   <div className="mt-2 flex gap-1">
                     {reference.palette.map((c) => (
-                      <span key={c} className="h-5 w-8 rounded border border-black/10" style={{ background: c }} title={c} />
+                      <span key={c} className="h-5 w-8 border border-black/10" style={{ background: c }} title={c} />
                     ))}
                   </div>
                   {reference.analysis && (
@@ -327,7 +327,7 @@ export default function DiscoverView() {
                     const [photo] = await addBlobsToLibrary([{ blob, meta: { styleTags: reference.analysis?.styleTags } }]);
                     if (targetProjectId) placeOnProject(targetProjectId, [photo]);
                   }}
-                  className="rounded-lg border border-neutral-300 px-3 py-1 hover:bg-neutral-100"
+                  className="border border-neutral-300 px-3 py-1 hover:bg-neutral-100"
                 >
                   Save reference to {targetName ?? "project"}
                 </button>
@@ -344,7 +344,7 @@ export default function DiscoverView() {
         )}
         {analyzing && !reference && <p className="text-neutral-500">Reading your image…</p>}
         {error && (
-          <div className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
+          <div className="mb-4 bg-red-50 px-4 py-2 text-sm text-red-700">
             {error}{" "}
             <button onClick={() => setError(null)} className="underline">
               Retry
@@ -358,7 +358,7 @@ export default function DiscoverView() {
             const saved = savedUrls.has(r.full);
             const saving = savingIds.includes(r.id);
             return (
-              <div key={r.id} className="group relative mb-3 break-inside-avoid overflow-hidden rounded-xl bg-neutral-100">
+              <div key={r.id} className="group relative mb-3 break-inside-avoid overflow-hidden bg-neutral-100">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={r.thumb}
@@ -367,29 +367,29 @@ export default function DiscoverView() {
                   className="w-full"
                   style={{ aspectRatio: `${r.width} / ${r.height}` }}
                 />
-                <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-b from-black/30 via-transparent to-black/50 p-2 opacity-0 transition-opacity group-hover:opacity-100">
+                <div className="absolute inset-0 flex flex-col justify-between p-2 opacity-0 transition-opacity group-hover:opacity-100">
                   <div className="flex justify-end gap-1.5">
                     <button
                       onClick={() => save(r, false)}
                       disabled={saving || saved}
-                      className="rounded-full bg-white/95 px-3 py-1 text-xs font-medium shadow disabled:opacity-70"
+                      className="bg-white/95 px-3 py-1 text-xs font-medium disabled:opacity-70"
                     >
-                      {saved ? "✓ Saved" : saving ? "Saving…" : "Save"}
+                      {saved ? "Saved" : saving ? "Saving…" : "Save"}
                     </button>
                     <button
                       onClick={() => save(r, true)}
                       disabled={saving}
-                      className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white shadow"
+                      className="bg-neutral-900 px-3 py-1 text-xs font-medium text-white"
                       title={`Add to ${targetName}`}
                     >
                       + Project
                     </button>
                   </div>
                   <div className="flex items-end justify-between gap-2">
-                    <a href={r.link} target="_blank" rel="noreferrer" className="truncate text-[11px] text-white/90 hover:underline">
+                    <a href={r.link} target="_blank" rel="noreferrer" className="truncate bg-white/95 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:underline">
                       {r.credit}
                     </a>
-                    <button onClick={() => similar(r)} className="shrink-0 rounded-full bg-white/95 px-2.5 py-1 text-xs shadow">
+                    <button onClick={() => similar(r)} className="shrink-0 bg-white/95 px-2.5 py-1 text-xs">
                       More like this
                     </button>
                   </div>
