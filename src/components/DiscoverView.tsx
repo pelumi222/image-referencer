@@ -116,9 +116,11 @@ export default function DiscoverView() {
   /** Put matching Pinterest pins (yours, or all of Pinterest when that's switched on) at the top of the feed */
   async function addPinterestResults(query: string) {
     const id = runId.current;
-    const scope = pinterest?.publicSearch ? "all" : "mine";
+    const url = (scope: string) => `/api/pinterest/search?q=${encodeURIComponent(query)}&scope=${scope}`;
     try {
-      const res = await fetch(`/api/pinterest/search?q=${encodeURIComponent(query)}&scope=${scope}`);
+      let res = await fetch(url(pinterest?.publicSearch ? "all" : "mine"));
+      // If searching all of Pinterest isn't allowed yet, fall back to the user's own pins
+      if (!res.ok && pinterest?.publicSearch) res = await fetch(url("mine"));
       if (!res.ok) return;
       const { results: pins } = (await res.json()) as { results: SearchImage[] };
       if (id !== runId.current) return;

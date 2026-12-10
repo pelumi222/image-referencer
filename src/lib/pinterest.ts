@@ -231,6 +231,11 @@ export async function api<T>(
     cache: "no-store",
   });
   const json = await res.json().catch(() => ({}));
+  // Restricted features (e.g. "pin_search" for searching all of Pinterest) answer 401 with code 3.
+  // That's about the app's permissions, not the user's sign-in, so keep them connected.
+  if (res.status === 401 && json?.code === 3) {
+    throw new PinterestError(403, "Pinterest hasn't given this app access to search all of Pinterest yet.");
+  }
   if (res.status === 401 && !session) {
     await clearSession();
     throw new NotConnectedError();

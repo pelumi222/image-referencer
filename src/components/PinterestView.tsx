@@ -88,7 +88,7 @@ function Connected({
   const [boardsError, setBoardsError] = useState<string | null>(null);
   const [feed, setFeed] = useState<Feed | null>(null);
   const [input, setInput] = useState("");
-  const [scope, setScope] = useState<"mine" | "all">("mine");
+  const [scope, setScope] = useState<"mine" | "all">(publicSearch ? "all" : "mine");
 
   const handleError = useCallback(
     (e: unknown, set: (m: string) => void) => {
