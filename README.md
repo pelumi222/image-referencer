@@ -8,7 +8,7 @@ A visual search engine for fashion mood boards.
 
 ## How search works
 
-- **Keyword search** queries [Pexels](https://www.pexels.com/api/) (with `PEXELS_API_KEY`) or falls back to [Openverse](https://openverse.org) (no key). Each search fans out into a few related queries and pages through them as you scroll, so you get hundreds of results.
+- **Keyword search** queries [Openverse](https://openverse.org) (openly licensed images, no key needed). New image sources are added only after the project owner approves them. Each search fans out into a few related queries and pages through them as you scroll, so you get hundreds of results.
 - **Search by image** sends the photo to Claude (`claude-opus-5-5`), which describes the mood and writes 6 to 8 varied search queries. Those queries drive the same feed. Without an Anthropic key, it falls back to searching by the photo's dominant colours.
 - Saved photos are stored in your browser (IndexedDB). There are no accounts yet.
 
@@ -28,7 +28,7 @@ Next.js (App Router) + TypeScript + Tailwind CSS. API routes in `src/app/api/`:
 
 | Route | What it does |
 |---|---|
-| `GET /api/search?q=&page=` | Keyword image search (Pexels or Openverse) |
+| `GET /api/search?q=&page=` | Keyword image search (Openverse) |
 | `POST /api/analyze` | Reads the mood of an image and returns search queries and tags |
 | `GET /api/image?url=` | Fetches a remote image server-side so it can be saved, colour-analysed and downloaded |
 
@@ -41,4 +41,4 @@ Next.js (App Router) + TypeScript + Tailwind CSS. API routes in `src/app/api/`:
 
 ## Hosting
 
-The app is deployed on Vercel from the `main` branch: every push to `main` redeploys it. Add `PEXELS_API_KEY` and `ANTHROPIC_API_KEY` under the Vercel project's **Settings → Environment Variables**, then redeploy.
+The app is deployed on Vercel from the `main` branch: every push to `main` redeploys it. Add `ANTHROPIC_API_KEY` under the Vercel project's **Settings → Environment Variables**, then redeploy.

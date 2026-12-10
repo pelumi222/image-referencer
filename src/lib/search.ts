@@ -10,7 +10,7 @@ export type SearchImage = {
   credit: string;
   /** Page where the image came from */
   link: string;
-  source: "pexels" | "openverse";
+  source: "openverse";
 };
 
 export type SearchResponse = {
