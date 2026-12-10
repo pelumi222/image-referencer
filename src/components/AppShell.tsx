@@ -23,30 +23,32 @@ function Shell() {
 
   const project = view.kind === "project" ? projects.find((p) => p.id === view.id) : undefined;
   const navBtn = (active: boolean) =>
-    `flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${active ? "bg-neutral-100 font-medium" : "hover:bg-neutral-50"}`;
+    `flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-sm ${active ? "text-ink" : "text-neutral-500 hover:text-ink"}`;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white text-neutral-900">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-neutral-200">
-        <div className="px-4 pb-4 pt-5">
-          <h1 className="text-sm font-medium">Image Referencer</h1>
-          <p className="text-xs text-neutral-500">Find a mood. Keep it.</p>
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-mist/70">
+        <div className="px-4 pb-6 pt-6">
+          <h1 className="text-[15px] tracking-tight text-ink">
+            Image Referencer<sup className="ml-0.5 text-[9px]">®</sup>
+          </h1>
+          <p className="caption mt-1 text-neutral-500">{"{IMG_REF}"}—2026</p>
         </div>
         <nav className="space-y-0.5 px-2">
           <button className={navBtn(view.kind === "discover")} onClick={() => setView({ kind: "discover" })}>
-            Discover
+            <span className="caption text-neutral-400">{"{01}"}</span> Discover
           </button>
           <button className={navBtn(view.kind === "library")} onClick={() => setView({ kind: "library" })}>
-            Library
-            <span className="ml-auto text-xs text-neutral-400">{library.length}</span>
+            <span className="caption text-neutral-400">{"{02}"}</span> Library
+            <span className="caption ml-auto text-neutral-400">{String(library.length).padStart(3, "0")}</span>
           </button>
         </nav>
 
-        <div className="mt-5 flex items-center justify-between px-4 text-xs font-medium uppercase tracking-wide text-neutral-500">
-          Projects
+        <div className="caption mt-6 flex items-center justify-between px-4 text-neutral-500">
+          {"{03}"} Projects
           <button
             onClick={async () => setView({ kind: "project", id: (await createProject()).id })}
-            className="px-1.5 text-base leading-none text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+            className="px-1.5 text-base leading-none text-neutral-500 hover:bg-sage hover:text-neutral-900"
             aria-label="New project"
           >
             +
@@ -58,10 +60,10 @@ function Shell() {
               key={p.id}
               onClick={() => setView({ kind: "project", id: p.id })}
               className={`group mb-0.5 flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm ${
-                view.kind === "project" && view.id === p.id ? "bg-neutral-100 font-medium" : "hover:bg-neutral-50"
+                view.kind === "project" && view.id === p.id ? "bg-sage font-normal" : "hover:bg-sage/60"
               }`}
             >
-              <div className="grid h-8 w-8 shrink-0 grid-cols-2 gap-px overflow-hidden bg-neutral-100">
+              <div className="grid h-8 w-8 shrink-0 grid-cols-2 gap-px overflow-hidden bg-sage">
                 {p.items.slice(-4).map((i) => {
                   const ph = photoById.get(i.photoId);
                   // eslint-disable-next-line @next/next/no-img-element
@@ -86,11 +88,11 @@ function Shell() {
 
       <main className="flex min-w-0 flex-1 flex-col">
         {project && (
-          <header className="flex items-center gap-3 border-b border-neutral-200 px-4 py-2.5">
+          <header className="flex items-center gap-3 border-b border-mist/70 px-4 py-2.5">
             <input
               value={project.name}
               onChange={(e) => updateProject(project.id, (p) => ({ ...p, name: e.target.value }))}
-              className="min-w-0 flex-1 px-1 text-lg font-medium outline-none focus:bg-neutral-100"
+              className="min-w-0 flex-1 px-1 text-lg font-normal outline-none focus:bg-sage"
               aria-label="Project name"
             />
             <span className="text-sm text-neutral-400">{project.items.length} photos</span>

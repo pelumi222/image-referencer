@@ -17,9 +17,9 @@ export default function LibraryPicker({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" onClick={onClose}>
-      <div className="flex max-h-full w-full max-w-4xl flex-col bg-white-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
-          <h2 className="font-medium">Add from your library</h2>
+      <div className="flex max-h-full w-full max-w-4xl flex-col bg-paper-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-mist/70 px-5 py-4">
+          <h2 className="font-normal">Add from your library</h2>
           <button onClick={onClose} className="text-neutral-400 hover:text-neutral-900" aria-label="Close">
             ✕
           </button>
@@ -38,7 +38,7 @@ export default function LibraryPicker({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.src} alt="" className="h-full w-full object-cover" />
                   {chosen.includes(p.id) && (
-                    <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center bg-neutral-900 text-xs text-white">
+                    <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center bg-ink text-xs text-white">
                       {chosen.indexOf(p.id) + 1}
                     </span>
                   )}
@@ -47,14 +47,14 @@ export default function LibraryPicker({
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-neutral-200 px-5 py-3">
-          <button onClick={onClose} className="px-4 py-2 text-sm hover:bg-neutral-100">
+        <div className="flex justify-end gap-2 border-t border-mist/70 px-5 py-3">
+          <button onClick={onClose} className="px-4 py-2 text-sm hover:bg-sage">
             Cancel
           </button>
           <button
             disabled={!chosen.length}
             onClick={() => onPick(chosen.map((id) => library.find((p) => p.id === id)!).filter(Boolean))}
-            className="bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+            className="bg-ink px-4 py-2 text-sm font-normal text-white disabled:opacity-40"
           >
             Add {chosen.length || ""} to project
           </button>

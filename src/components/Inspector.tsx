@@ -25,19 +25,19 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
   const suggestions = STYLE_SUGGESTIONS.filter((s) => !item.styleTags.includes(s));
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-l border-neutral-200 bg-white p-4 text-sm">
+    <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-l border-mist/70 bg-paper p-4 text-sm">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">Reference</h2>
+        <h2 className="font-normal">Reference</h2>
         <button onClick={onClose} className="text-neutral-400 hover:text-neutral-900" aria-label="Close">
           ✕
         </button>
       </div>
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={item.src} alt="" className="max-h-48 w-full object-contain bg-neutral-100" />
+      <img src={item.src} alt="" className="max-h-48 w-full object-contain bg-sage" />
 
       <section>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">Palette</h3>
+        <h3 className="mb-2 text-xs font-normal uppercase tracking-wide text-neutral-500">Palette</h3>
         <div className="flex gap-1.5">
           {item.palette.map((c) => (
             <button
@@ -52,7 +52,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
       </section>
 
       <section>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">Colour tags</h3>
+        <h3 className="mb-2 text-xs font-normal uppercase tracking-wide text-neutral-500">Colour tags</h3>
         <div className="flex flex-wrap gap-1.5">
           {item.colorTags.map((t) => (
             <Chip key={t} label={t} onRemove={() => onChange({ colorTags: item.colorTags.filter((x) => x !== t) })} />
@@ -62,7 +62,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
       </section>
 
       <section>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">Style tags</h3>
+        <h3 className="mb-2 text-xs font-normal uppercase tracking-wide text-neutral-500">Style tags</h3>
         <div className="mb-2 flex flex-wrap gap-1.5">
           {item.styleTags.map((t) => (
             <Chip key={t} label={t} onRemove={() => onChange({ styleTags: item.styleTags.filter((x) => x !== t) })} />
@@ -78,7 +78,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Add a tag and press Enter"
-            className="w-full border border-neutral-300 px-2 py-1.5 outline-none focus:border-neutral-900"
+            className="w-full border border-mist px-2 py-1.5 outline-none focus:border-neutral-900"
           />
         </form>
         <div className="mt-2 flex flex-wrap gap-1">
@@ -86,7 +86,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
             <button
               key={s}
               onClick={() => addStyle(s)}
-              className="border border-dashed border-neutral-300 px-2 py-0.5 text-xs text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
+              className="border border-dashed border-mist px-2 py-0.5 text-xs text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
             >
               + {s}
             </button>
@@ -95,13 +95,13 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
       </section>
 
       <section>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">Note</h3>
+        <h3 className="mb-2 text-xs font-normal uppercase tracking-wide text-neutral-500">Note</h3>
         <textarea
           value={item.note ?? ""}
           onChange={(e) => onChange({ note: e.target.value })}
           rows={3}
           placeholder="e.g. love the drape on this sleeve"
-          className="w-full resize-none border border-neutral-300 px-2 py-1.5 outline-none focus:border-neutral-900"
+          className="w-full resize-none border border-mist px-2 py-1.5 outline-none focus:border-neutral-900"
         />
       </section>
 
@@ -110,7 +110,7 @@ export default function Inspector({ item, onChange, onDelete, deleteLabel, onClo
       <div className="mt-auto flex flex-col gap-2">
         <button
           onClick={() => downloadPhoto(item)}
-          className="bg-neutral-900 px-3 py-2 font-medium text-white hover:bg-neutral-700"
+          className="bg-ink px-3 py-2 font-normal text-white hover:bg-neutral-700"
         >
           Download
         </button>
@@ -140,7 +140,7 @@ export function Chip({
       onClick={onClick}
       className={`inline-flex items-center gap-1 border px-2.5 py-0.5 text-xs ${
         onClick ? "cursor-pointer" : ""
-      } ${active ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white text-neutral-700"}`}
+      } ${active ? "border-neutral-900 bg-ink text-white" : "border-mist bg-paper text-neutral-700"}`}
     >
       {swatch && <span className="h-2.5 w-2.5 border border-black/10" style={{ background: swatch }} />}
       {label}

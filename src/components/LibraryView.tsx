@@ -34,20 +34,20 @@ export default function LibraryView() {
   return (
     <div className="flex min-h-0 flex-1">
       <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="sticky top-0 z-10 border-b border-neutral-200 bg-white/95 px-6 py-4">
+        <div className="sticky top-0 z-10 border-b border-mist/70 bg-paper/95 px-6 py-4">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-medium">Library</h2>
+            <h2 className="text-xl font-normal">Library</h2>
             <span className="text-sm text-neutral-500">{library.length} saved photos</span>
             {selected.length > 0 && (
               <div className="ml-auto flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-neutral-500">{selected.length} selected</span>
-                <button onClick={downloadSelected} className="border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100">
+                <button onClick={downloadSelected} className="border border-mist px-3 py-1.5 hover:bg-sage">
                   Download
                 </button>
                 <select
                   value={projectId}
                   onChange={(e) => setProjectId(e.target.value)}
-                  className="border border-neutral-300 px-2 py-1.5"
+                  className="border border-mist px-2 py-1.5"
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -61,7 +61,7 @@ export default function LibraryView() {
                     setSelected([]);
                     setView({ kind: "project", id: projectId });
                   }}
-                  className="bg-neutral-900 px-3 py-1.5 font-medium text-white hover:bg-neutral-700"
+                  className="bg-ink px-3 py-1.5 font-normal text-white hover:bg-neutral-700"
                 >
                   Add to project
                 </button>
@@ -90,14 +90,14 @@ export default function LibraryView() {
           <div className="flex flex-col items-center py-24 text-center text-neutral-500">
             <p className="text-lg text-neutral-700">Nothing saved yet</p>
             <p className="mt-1 text-sm">Photos you save from Discover or add to a project land here.</p>
-            <button onClick={() => setView({ kind: "discover" })} className="mt-4 bg-neutral-900 px-4 py-2 text-sm text-white">
+            <button onClick={() => setView({ kind: "discover" })} className="mt-4 bg-ink px-4 py-2 text-sm text-white">
               Start discovering
             </button>
           </div>
         ) : (
           <div className="columns-2 gap-3 p-6 sm:columns-3 lg:columns-4 xl:columns-5">
             {shown.map((p) => (
-              <div key={p.id} className="group relative mb-3 break-inside-avoid overflow-hidden bg-neutral-100">
+              <div key={p.id} className="group relative mb-3 break-inside-avoid overflow-hidden bg-sage">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={p.src}
@@ -108,13 +108,13 @@ export default function LibraryView() {
                 <button
                   onClick={() => toggleSel(p.id)}
                   className={`absolute left-2 top-2 h-6 w-6 border-2 border-white ${
-                    selected.includes(p.id) ? "bg-neutral-900" : "bg-white/40 opacity-0 group-hover:opacity-100"
+                    selected.includes(p.id) ? "bg-ink" : "bg-paper/40 opacity-0 group-hover:opacity-100"
                   }`}
                   aria-label="Select"
                 />
                 <button
                   onClick={() => downloadPhoto(p)}
-                  className="absolute bottom-2 right-2 bg-white/95 px-3 py-1 text-xs font-medium opacity-0 group-hover:opacity-100"
+                  className="absolute bottom-2 right-2 bg-paper/95 px-3 py-1 text-xs font-normal opacity-0 group-hover:opacity-100"
                 >
                   Download
                 </button>

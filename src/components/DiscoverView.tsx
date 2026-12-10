@@ -206,16 +206,16 @@ export default function DiscoverView() {
       }}
     >
       {dragOver && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-white/80 text-xl font-medium">
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-paper/80 text-xl font-normal">
           Drop to search by this image
         </div>
       )}
 
       {/* Search header */}
-      <div className="sticky top-0 z-20 border-b border-neutral-200 bg-white/95 px-6 py-4">
+      <div className="sticky top-0 z-20 bg-background/90 px-6 py-4 backdrop-blur-sm">
         <div className="flex flex-wrap items-center gap-3">
           <form
-            className="flex min-w-[280px] flex-1 items-center border border-neutral-300 bg-white pl-4 focus-within:border-neutral-900"
+            className="flex min-w-[280px] flex-1 items-center border-b border-ink/30 focus-within:border-ink"
             onSubmit={(e) => {
               e.preventDefault();
               searchKeyword(input);
@@ -225,8 +225,8 @@ export default function DiscoverView() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Search a mood, e.g. “90s minimalism” or “red satin”"
-              className="min-w-0 flex-1 bg-transparent px-3 py-2.5 outline-none"
+              placeholder="Search a mood — “90s minimalism”, “red satin”"
+              className="min-w-0 flex-1 bg-transparent py-2.5 text-lg outline-none placeholder:text-neutral-400"
             />
             <input
               ref={fileInput}
@@ -242,12 +242,12 @@ export default function DiscoverView() {
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className="mr-1 px-3 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100"
+              className="mr-1 px-3 py-1.5 text-sm text-neutral-600 hover:bg-sage"
               title="Search by image"
             >
               Search by image
             </button>
-            <button className="m-1 bg-neutral-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-neutral-700">
+            <button className="m-1 bg-ink px-4 py-1.5 text-sm font-normal text-white hover:bg-neutral-700">
               Search
             </button>
           </form>
@@ -256,7 +256,7 @@ export default function DiscoverView() {
             <select
               value={targetProjectId ?? ""}
               onChange={(e) => setTargetProjectId(e.target.value)}
-              className="border border-neutral-300 px-2 py-1.5 text-neutral-900"
+              className="border border-mist px-2 py-1.5 text-neutral-900"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -271,32 +271,48 @@ export default function DiscoverView() {
       <div className="px-6 py-5">
         {/* Empty state */}
         {!title && !analyzing && (
-          <div className="mx-auto max-w-2xl py-16 text-center">
-            <h2 className="text-2xl font-medium">Find your mood</h2>
-            <p className="mt-3 text-neutral-500">
-              Type a keyword, or upload, drop or paste a photo, and we&apos;ll pull hundreds of images in the same mood.
+          <div className="mist relative -mx-6 -mt-5 flex min-h-[calc(100vh-80px)] flex-col items-center justify-center overflow-hidden px-6 text-center">
+            <p className="caption absolute top-8 text-neutral-600">Image Referencer®</p>
+            <h2 className="fade-type text-5xl leading-[1.05] tracking-tight sm:text-6xl">
+              Find the Mood.
+              <br />
+              Keep the Reference.
+            </h2>
+            <p className="fade-type mirror mt-1 select-none text-5xl leading-[1.05] tracking-tight opacity-25 sm:text-6xl" aria-hidden>
+              Keep the Reference.
+            </p>
+            <p className="mt-6 max-w-md text-sm text-neutral-700">
+              Type a keyword, or drop a photo anywhere. Hundreds of images in the same mood, collected on an endless canvas.
             </p>
             <button
               onClick={() => fileInput.current?.click()}
-              className="mx-auto mt-8 flex w-full max-w-md flex-col items-center border-2 border-dashed border-neutral-300 px-6 py-10 text-neutral-500 hover:border-neutral-900 hover:text-neutral-900"
+              className="mt-8 border border-ink/40 bg-paper/40 px-6 py-3 text-sm text-ink hover:bg-paper/80"
             >
-              
-              <span className="mt-2 font-medium">Search by image</span>
-              <span className="text-sm">Click to upload, or drop / paste a photo anywhere</span>
+              {"{ Search by image }"}
             </button>
-            <div className="mt-8 flex flex-wrap justify-center gap-2">
+            <div className="mt-8 flex max-w-xl flex-wrap justify-center gap-x-4 gap-y-2">
               {STARTERS.map((s) => (
-                <button key={s} onClick={() => searchKeyword(s)} className="border border-neutral-300 px-3 py-1 text-sm hover:border-neutral-900">
+                <button key={s} onClick={() => searchKeyword(s)} className="caption text-neutral-700 hover:text-ink">
                   {s}
                 </button>
               ))}
             </div>
+            <p className="caption absolute bottom-6 left-6 text-left text-neutral-600">
+              Visual search
+              <br />
+              for fashion references
+            </p>
+            <p className="caption absolute bottom-6 right-6 text-right text-neutral-600">
+              {"{MSC_001}"}
+              <br />
+              Built for collecting
+            </p>
           </div>
         )}
 
         {/* Reference summary */}
         {reference && (
-          <div className="mb-5 flex gap-4 border border-neutral-200 bg-white p-4">
+          <div className="mb-5 flex gap-4 border border-mist/70 bg-paper p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={reference.src} alt="Your reference" className="h-36 w-28 shrink-0 object-cover" />
             <div className="min-w-0 flex-1 text-sm">
@@ -304,7 +320,7 @@ export default function DiscoverView() {
                 <p className="text-neutral-500">Reading the mood of your image…</p>
               ) : (
                 <>
-                  {reference.analysis && <p className="text-base font-medium">{reference.analysis.mood}</p>}
+                  {reference.analysis && <p className="text-base font-normal">{reference.analysis.mood}</p>}
                   {reference.note && <p className="text-amber-700">{reference.note}</p>}
                   <div className="mt-2 flex gap-1">
                     {reference.palette.map((c) => (
@@ -327,7 +343,7 @@ export default function DiscoverView() {
                     const [photo] = await addBlobsToLibrary([{ blob, meta: { styleTags: reference.analysis?.styleTags } }]);
                     if (targetProjectId) placeOnProject(targetProjectId, [photo]);
                   }}
-                  className="border border-neutral-300 px-3 py-1 hover:bg-neutral-100"
+                  className="border border-mist px-3 py-1 hover:bg-sage"
                 >
                   Save reference to {targetName ?? "project"}
                 </button>
@@ -358,7 +374,7 @@ export default function DiscoverView() {
             const saved = savedUrls.has(r.full);
             const saving = savingIds.includes(r.id);
             return (
-              <div key={r.id} className="group relative mb-3 break-inside-avoid overflow-hidden bg-neutral-100">
+              <div key={r.id} className="group relative mb-3 break-inside-avoid overflow-hidden bg-sage">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={r.thumb}
@@ -372,24 +388,24 @@ export default function DiscoverView() {
                     <button
                       onClick={() => save(r, false)}
                       disabled={saving || saved}
-                      className="bg-white/95 px-3 py-1 text-xs font-medium disabled:opacity-70"
+                      className="bg-paper/95 px-3 py-1 text-xs font-normal disabled:opacity-70"
                     >
                       {saved ? "Saved" : saving ? "Saving…" : "Save"}
                     </button>
                     <button
                       onClick={() => save(r, true)}
                       disabled={saving}
-                      className="bg-neutral-900 px-3 py-1 text-xs font-medium text-white"
+                      className="bg-ink px-3 py-1 text-xs font-normal text-white"
                       title={`Add to ${targetName}`}
                     >
                       + Project
                     </button>
                   </div>
                   <div className="flex items-end justify-between gap-2">
-                    <a href={r.link} target="_blank" rel="noreferrer" className="truncate bg-white/95 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:underline">
+                    <a href={r.link} target="_blank" rel="noreferrer" className="truncate bg-paper/95 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:underline">
                       {r.credit}
                     </a>
-                    <button onClick={() => similar(r)} className="shrink-0 bg-white/95 px-2.5 py-1 text-xs">
+                    <button onClick={() => similar(r)} className="shrink-0 bg-paper/95 px-2.5 py-1 text-xs">
                       More like this
                     </button>
                   </div>

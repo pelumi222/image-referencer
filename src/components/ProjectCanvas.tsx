@@ -207,7 +207,7 @@ export default function ProjectCanvas({ project }: { project: Project }) {
       <div className="relative min-w-0 flex-1">
         <div
           ref={viewport}
-          className="absolute inset-0 touch-none overflow-hidden bg-white"
+          className="absolute inset-0 touch-none overflow-hidden bg-paper"
           style={{
             cursor: panning ? "grabbing" : "default",
             backgroundImage: "radial-gradient(circle, rgba(0,0,0,0.09) 1px, transparent 1px)",
@@ -244,7 +244,7 @@ export default function ProjectCanvas({ project }: { project: Project }) {
                   <img src={photo.src} alt={photo.note || photo.styleTags.join(", ") || "reference"} className="pointer-events-none h-full w-full object-cover" draggable={false} />
                   {isSel && (
                     <div
-                      className="absolute -bottom-2 -right-2 h-4 w-4 cursor-nwse-resize border-2 border-white bg-neutral-900"
+                      className="absolute -bottom-2 -right-2 h-4 w-4 cursor-nwse-resize border-2 border-white bg-ink"
                       style={{ transform: `scale(${1 / cam.zoom})` }}
                       onPointerDown={(e) => onPointerDown(e, item, "resize")}
                     />
@@ -268,7 +268,7 @@ export default function ProjectCanvas({ project }: { project: Project }) {
         </div>
 
         {/* Floating toolbar */}
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 border border-neutral-200 bg-white/95 p-1 text-sm">
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 border border-mist/70 bg-paper/95 p-1 text-sm">
           <input
             ref={fileInput}
             type="file"
@@ -281,21 +281,21 @@ export default function ProjectCanvas({ project }: { project: Project }) {
               e.target.value = "";
             }}
           />
-          <button onClick={() => fileInput.current?.click()} className="px-3 py-1.5 hover:bg-neutral-100">
+          <button onClick={() => fileInput.current?.click()} className="px-3 py-1.5 hover:bg-sage">
             Upload
           </button>
-          <button onClick={() => setPicking(true)} className="px-3 py-1.5 hover:bg-neutral-100">
+          <button onClick={() => setPicking(true)} className="px-3 py-1.5 hover:bg-sage">
             From library
           </button>
           <span className="mx-1 h-5 w-px bg-neutral-200" />
-          <button onClick={() => zoomBy(1 / 1.2)} className="h-8 w-8 hover:bg-neutral-100" aria-label="Zoom out">
+          <button onClick={() => zoomBy(1 / 1.2)} className="h-8 w-8 hover:bg-sage" aria-label="Zoom out">
             −
           </button>
           <span className="w-12 text-center tabular-nums">{Math.round(cam.zoom * 100)}%</span>
-          <button onClick={() => zoomBy(1.2)} className="h-8 w-8 hover:bg-neutral-100" aria-label="Zoom in">
+          <button onClick={() => zoomBy(1.2)} className="h-8 w-8 hover:bg-sage" aria-label="Zoom in">
             +
           </button>
-          <button onClick={fitAll} className="px-3 py-1.5 hover:bg-neutral-100">
+          <button onClick={fitAll} className="px-3 py-1.5 hover:bg-sage">
             Fit
           </button>
         </div>
