@@ -5,6 +5,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { Store, dhash, sha256, type Record } from "./store";
 import { autoLabels } from "./vocab";
+import { licenceForImage } from "./licences";
 
 function picture(svgShape: string): Promise<Buffer> {
   const svg = `<svg width="400" height="500"><rect width="400" height="500" fill="#eee"/>${svgShape}</svg>`;
@@ -32,6 +33,11 @@ async function main() {
   check("finds garment, fabric, designer and decade", l1.garments.includes("evening dress") && l1.fabrics.includes("lace") && l1.designers.includes("Worth") && l1.era === "1890s");
   const l2 = autoLabels("Coat, wool, late 19th century");
   check("finds century when there is no year", l2.era === "19th century" && l2.garments.includes("coat"));
+
+  check("CC0 image from a review source becomes trainable", licenceForImage("europeana", "http://creativecommons.org/publicdomain/zero/1.0/").trainable === "yes");
+  check("in-copyright image from a review source stays review", licenceForImage("europeana", "http://rightsstatements.org/vocab/InC/1.0/").trainable === "review");
+  check("an in-copyright image from a 'yes' source goes to review", licenceForImage("met", "© The designer").trainable === "review");
+  check("a 'no' source stays no even if the image says CC0", licenceForImage("vam", "CC0").trainable === "no");
 }
 
 main();

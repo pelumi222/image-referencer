@@ -18,7 +18,7 @@ import path from "node:path";
 import sharp, { type Metadata } from "sharp";
 import { SOURCES, sourceStatus } from "@/lib/sources";
 import type { SearchImage } from "@/lib/search";
-import { licenceFor } from "./licences";
+import { licenceFor, licenceForImage } from "./licences";
 import { allQueries, autoLabels } from "./vocab";
 import { MAX_SIDE, MIN_SIDE, Store, dhash, safeName, sha256 } from "./store";
 
@@ -47,7 +47,7 @@ const sources = SOURCES.filter((s) => {
 });
 
 const store = new Store(outDir);
-const counts = { added: 0, seen: 0, exact: 0, lookalike: 0, small: 0, broken: 0 };
+const counts = { added: 0, seen: 0, exact: 0, lookalike: 0, small: 0, broken: 0, notTrainable: 0 };
 const bySource: Record<string, number> = {};
 
 async function download(url: string): Promise<Buffer> {
@@ -91,7 +91,9 @@ async function keep(img: SearchImage, query: string) {
     .toBuffer({ resolveWithObject: true });
   writeFileSync(path.join(outDir, rel), out.data);
 
-  const pol = licenceFor(img.source);
+  // Sources can report each image's own licence (optional field), which refines the source's policy
+  const pol = licenceForImage(img.source, (img as SearchImage & { licence?: string }).licence);
+  if (pol.trainable === "no" || (pol.trainable === "review" && !includeReview)) return void counts.notTrainable++;
   store.add({
     id: img.id,
     source: img.source,
@@ -144,7 +146,7 @@ async function main() {
     console.log(`"${q}": ${counts.added} new so far`);
   }
   console.log("\nDone.", JSON.stringify({ ...counts, total: store.size, bySource }));
-  console.log("Skipped: seen = already in set, exact/lookalike = duplicates, small = under 256px, broken = failed download.");
+  console.log("Skipped: seen = already in set, exact/lookalike = duplicates, small = under 256px, broken = failed download, notTrainable = image licence rules it out.");
 }
 
 main().catch((e) => {

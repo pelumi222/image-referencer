@@ -63,7 +63,35 @@ export const LICENCES: Record<string, LicencePolicy> = {
   kci: { trainable: "no", licence: "All rights reserved", note: "Kyoto Costume Institute images are copyrighted." },
   getty: { trainable: "no", licence: "Getty Images (paid editorial)", note: "Paid licence, no AI training." },
   launchmetrics: { trainable: "no", licence: "Launchmetrics (paid)", note: "Paid licence, no AI training." },
+  vogue: { trainable: "no", licence: "All rights reserved", note: "Runway photos belong to Condé Nast and photographers." },
+  archivepdf: { trainable: "no", licence: "All rights reserved", note: "Magazine scans are copyrighted." },
+  googlearts: { trainable: "no", licence: "Per partner museum", note: "Images belong to each partner; not cleared for training." },
+  tagwalk: { trainable: "no", licence: "All rights reserved", note: "Runway photos are copyrighted." },
+  lookbook: { trainable: "no", licence: "All rights reserved", note: "User photos are copyrighted." },
+  sparc: { trainable: "no", licence: "All rights reserved", note: "Not reviewed for training." },
 };
+
+/** True when an image's own licence label or rights URL says it is free of copyright. */
+export function isOpenLicence(licence: string | undefined): boolean {
+  if (!licence) return false;
+  return /\bcc0\b|public ?domain|publicdomain\/(zero|mark)|rightsstatements\.org\/vocab\/NoC-US/i.test(licence);
+}
+
+/**
+ * The source's policy, refined by the image's own licence when the source reports one:
+ * a "review" source's image is trainable when its own licence is CC0 / public domain.
+ * A "yes" source's image goes back to "review" when its own licence says it is in copyright.
+ * A "no" source stays "no" whatever the image says.
+ */
+export function licenceForImage(sourceId: string, imageLicence?: string): LicencePolicy {
+  const pol = licenceFor(sourceId);
+  if (!imageLicence) return pol;
+  if (pol.trainable === "review" && isOpenLicence(imageLicence)) return { ...pol, trainable: "yes", licence: imageLicence };
+  // A normally open source that marks this image as in copyright goes back to review
+  if (pol.trainable === "yes" && /©|rights reserved|\/InC|non-?commercial|\bby-nc/i.test(imageLicence))
+    return { ...pol, trainable: "review", licence: imageLicence };
+  return { ...pol, licence: imageLicence };
+}
 
 /** Anything not listed is treated as "no" until someone checks it. */
 export function licenceFor(sourceId: string): LicencePolicy {
