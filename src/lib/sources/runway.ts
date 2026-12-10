@@ -110,7 +110,7 @@ export const vogueRunway: SourceDef = {
 
 const GAC = "https://artsandculture.google.com";
 const GAC_FASHION =
-  /fashion|dress|gown|robe|costume|couture|outfit|ensemble|coat|jacket|suit|skirt|blouse|shirt|trouser|pants|shoe|boot|hat|bonnet|glove|bag|corset|kimono|textile|lace|silk|vogue|cond[eé] nast|harper|model|runway|collection|wear|garment|cloth|hanbok|sari|accessor|jewel|fan|parasol|veil|cape|tunic|uniform|mode|moda/i;
+  /\b(fashion\w*|dress\w*|gowns?|robes?|costumes?|couture|outfits?|ensembles?|coats?|jackets?|suits?|skirts?|blouses?|shirts?|trousers|shoes?|boots?|bonnets?|gloves?|handbags?|corsets?|kimonos?|textiles?|lace|silk|vogue|cond[eé] nast|harper'?s bazaar|runway|garments?|clothing|clothes|hanbok|saris?|accessor\w+|parasols?|veils?|capes?|tunics?|uniforms?|millinery)\b/i;
 
 export const googleArts: SourceDef = {
   id: "googlearts",
