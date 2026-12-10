@@ -229,7 +229,16 @@ export const newsOutlets: SourceDef = {
     if (page > 1) return { results: [], hasMore: false }; // each outlet gives one page per query
     const outlets = approvedOutlets();
     if (!outlets.length) return { results: [], hasMore: false };
-    const lists = await mapSettled(outlets, (o) => searchOutlet(o, coreQuery(q)), 8);
+    // All outlets at once, each capped so slow sites can't hold up the rest of the feed
+    const lists = await mapSettled(
+      outlets,
+      (o) =>
+        Promise.race([
+          searchOutlet(o, coreQuery(q)),
+          new Promise<SearchImage[]>((resolve) => setTimeout(() => resolve([]), 7000)),
+        ]),
+      outlets.length,
+    );
     // Interleave outlets so one magazine doesn't fill the feed
     const results: SearchImage[] = [];
     const max = Math.max(0, ...lists.map((l) => l.length));
