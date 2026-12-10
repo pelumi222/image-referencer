@@ -42,3 +42,4 @@ Next.js (App Router) + TypeScript + Tailwind CSS. API routes in `src/app/api/`:
 ## Hosting
 
 The app is deployed on Vercel from the `main` branch: every push to `main` redeploys it. Add `GEMINI_API_KEY` (image analysis) under the Vercel project's **Settings → Environment Variables**, then redeploy.
+
