@@ -19,7 +19,7 @@ const STARTERS = ["90s minimalism", "quiet luxury", "gorpcore", "parisian chic",
 
 export default function DiscoverView() {
   const store = useStore();
-  const { projects, targetProjectId, setTargetProjectId, addUrlToLibrary, addBlobsToLibrary, placeOnProject, library, setView } = store;
+  const { projects, targetProjectId, setTargetProjectId, addUrlToLibrary, addBlobsToLibrary, placeOnProject, library, setView, pinterest } = store;
 
   const [input, setInput] = useState("");
   const [title, setTitle] = useState<string | null>(null);
@@ -110,6 +110,29 @@ export default function DiscoverView() {
       [query, `${query} outfit`, `${query} street style`, `${query} editorial`, `${query} details`],
       `“${query}”`,
     );
+    if (pinterest?.connected) addPinterestResults(query);
+  }
+
+  /** Put matching Pinterest pins (yours, or all of Pinterest when that's switched on) at the top of the feed */
+  async function addPinterestResults(query: string) {
+    const id = runId.current;
+    const search = async (scope: string) => {
+      const res = await fetch(`/api/pinterest/search?q=${encodeURIComponent(query)}&scope=${scope}`);
+      return res.ok ? ((await res.json()) as { results: SearchImage[] }).results : [];
+    };
+    try {
+      // Your own pins, plus all of Pinterest when that's switched on (failures just add nothing)
+      const [mine, all] = await Promise.all([
+        search("mine").catch(() => []),
+        pinterest?.publicSearch ? search("all").catch(() => []) : Promise.resolve([]),
+      ]);
+      const pins = [...mine, ...all];
+      if (id !== runId.current) return;
+      const fresh = pins.filter((r) => !seen.current.has(r.id) && seen.current.add(r.id));
+      setResults((prev) => [...fresh, ...prev]);
+    } catch {
+      // Pinterest is optional: ignore failures here
+    }
   }
 
   async function searchByImage(blob: Blob) {

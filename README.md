@@ -22,6 +22,30 @@ npm run dev
 
 Open http://localhost:3000.
 
+## Connect Pinterest
+
+The **Pinterest** tab uses the official Pinterest API (v5) with Pinterest sign-in (OAuth). Once someone connects their account they can:
+
+- browse all their boards (including secret ones) and pins,
+- search their own pins by keyword (these also show up at the top of Discover results),
+- save single pins, or a whole board at once, to their library and a project.
+
+From the library, **Save to Pinterest** opens Pinterest's own Save button so the user picks a board on pinterest.com. The app never posts through the API: Pinterest only allows API pin creation for content the user made themselves.
+
+Tokens are kept in an encrypted, httpOnly cookie in the user's own browser (there are no accounts here), and refreshed automatically.
+
+**Searching all of Pinterest** (`PINTEREST_PARTNER_SEARCH=on`) uses `/v5/search/partner/pins`, a closed beta that returns only the top results. Leave it off unless Pinterest has approved the app for it. Pinterest has no public visual search API, and scraping is against its terms, so the app doesn't do either.
+
+### Setup
+
+1. Go to https://developers.pinterest.com/apps/ and create an app (name: Image Referencer).
+2. In the app's settings, add the redirect URI `https://image-referencer.vercel.app/api/pinterest/callback`.
+3. Copy the **App ID** and **App secret key** into Vercel (Project → Settings → Environment Variables) as `PINTEREST_APP_ID` and `PINTEREST_APP_SECRET`, then redeploy.
+
+New apps start on **Trial access**, which is enough to connect your own account. To let anyone connect, request **Standard access** from the app card on that page (Pinterest asks for a short screen recording of the sign-in flow).
+
+Heads-up: apps registered after 14 September 2026 can get a `PINNER_DATA_ACCESS_DENIED` error when reading boards of **personal** Pinterest accounts. Business accounts (free to switch to in Pinterest settings) work. The app shows a plain message explaining this if it happens.
+
 ## Stack
 
 Next.js (App Router) + TypeScript + Tailwind CSS. API routes in `src/app/api/`:
