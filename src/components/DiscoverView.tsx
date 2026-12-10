@@ -272,13 +272,13 @@ export default function DiscoverView() {
         {/* Empty state */}
         {!title && !analyzing && (
           <div className="mist relative -mx-6 -mt-5 flex min-h-[calc(100vh-80px)] flex-col items-center justify-center overflow-hidden px-6 text-center">
-            <p className="caption absolute top-8 text-neutral-600">Image Referencer®</p>
-            <h2 className="fade-type text-5xl leading-[1.05] tracking-tight sm:text-6xl">
+            <p className="caption absolute top-8 hidden text-neutral-600 md:block">Image Referencer®</p>
+            <h2 className="fade-type text-3xl leading-[1.05] tracking-tight md:text-6xl">
               Find the Mood.
               <br />
               Keep the Reference.
             </h2>
-            <p className="fade-type mirror mt-1 select-none text-5xl leading-[1.05] tracking-tight opacity-25 sm:text-6xl" aria-hidden>
+            <p className="fade-type mirror mt-1 hidden select-none text-6xl leading-[1.05] tracking-tight opacity-25 md:block" aria-hidden>
               Keep the Reference.
             </p>
             <p className="mt-6 max-w-md text-sm text-neutral-700">
@@ -297,12 +297,12 @@ export default function DiscoverView() {
                 </button>
               ))}
             </div>
-            <p className="caption absolute bottom-6 left-6 text-left text-neutral-600">
+            <p className="caption absolute bottom-6 left-6 hidden text-left text-neutral-600 md:block">
               Visual search
               <br />
               for fashion references
             </p>
-            <p className="caption absolute bottom-6 right-6 text-right text-neutral-600">
+            <p className="caption absolute bottom-6 right-6 hidden text-right text-neutral-600 md:block">
               {"{MSC_001}"}
               <br />
               Built for collecting
