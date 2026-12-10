@@ -7,6 +7,9 @@ import { useStore } from "./Store";
 import { Chip } from "./Inspector";
 import SourcesPanel, { sourcesOff } from "./SourcesPanel";
 import { type RankContext, contextFromAnalysis, contextFromKeyword, rankBatch } from "@/lib/rank";
+import { type SignalKind, type TasteModel, EMPTY_MODEL, matchedDesigners, tasteBonus, tasteBrief, toTasteImage } from "@/lib/taste";
+import { loadTaste, record, recordSearch } from "@/lib/tasteClient";
+import TastePanel from "./TastePanel";
 
 type Provider = "search" | "google";
 /** `only` limits a stream to one source, e.g. Vogue Runway for designer names. */
@@ -27,6 +30,9 @@ type Feed = {
   gcursor: number;
   /** what the ranking layer scores results against */
   ctx: RankContext;
+  /** the recorded search this feed belongs to (taste memory) */
+  search?: string;
+  designers: string[];
 };
 
 type Judge = { reference?: string; brief: string };
@@ -39,7 +45,7 @@ const MIN_SCORE = 6;
  * Ask the visual judge to score candidates against the reference; keep only strong matches, best first.
  * If judging is unavailable (no key, rate limit), fall back to the ranked list.
  */
-async function judge(cands: SearchImage[], j: Judge): Promise<SearchImage[]> {
+async function judge(cands: SearchImage[], j: Judge, ctx: RankContext): Promise<SearchImage[]> {
   const chunks: SearchImage[][] = [];
   for (let i = 0; i < cands.length; i += 16) chunks.push(cands.slice(i, i + 16));
   const results = await Promise.all(
@@ -61,7 +67,9 @@ async function judge(cands: SearchImage[], j: Judge): Promise<SearchImage[]> {
     }),
   );
   const judged = results.flatMap((x, i) => x ?? chunks[i].map((r) => ({ r, s: MIN_SCORE })));
-  return judged.sort((a, b) => b.s - a.s).map((x) => x.r);
+  // Among the strong matches, learned taste breaks ties and lifts what people tend to keep
+  const t = (r: SearchImage) => 0.3 * tasteBonus(r, ctx.taste, ctx.designers);
+  return judged.sort((a, b) => b.s + t(b.r) - (a.s + t(a.r))).map((x) => x.r);
 }
 
 /** The written brief the visual judge reads alongside the reference image */
@@ -98,6 +106,63 @@ export default function DiscoverView() {
   const [exhausted, setExhausted] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const [showSources, setShowSources] = useState(false);
+  const [showTaste, setShowTaste] = useState(false);
+
+  // Taste memory: what people keep and reject teaches the ranking (src/lib/taste.ts)
+  const [taste, setTaste] = useState<TasteModel>(EMPTY_MODEL);
+  const tasteRef = useRef<TasteModel>(EMPTY_MODEL);
+  const [reacted, setReacted] = useState<Record<string, SignalKind>>({});
+  const relearn = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const applyTaste = useCallback((m: TasteModel) => {
+    tasteRef.current = m;
+    setTaste(m);
+    // Batches still to come in the current feed use what was just learned
+    if (feed.current) feed.current.ctx = { ...feed.current.ctx, taste: m };
+  }, []);
+  useEffect(() => {
+    loadTaste().then(applyTaste);
+  }, [applyTaste]);
+
+  const signal = useCallback(
+    (r: SearchImage, kind: SignalKind, position?: number) => {
+      const f = feed.current;
+      if (!f?.search) return;
+      record([{ search: f.search, kind, image: toTasteImage(r), designers: matchedDesigners(r, f.designers), position }]);
+      if (kind === "shown") return;
+      setReacted((m) => ({ ...m, [r.id]: kind === "like" || kind === "dislike" ? kind : m[r.id] ?? kind }));
+      if (relearn.current) clearTimeout(relearn.current);
+      relearn.current = setTimeout(() => loadTaste().then(applyTaste), 1500);
+    },
+    [applyTaste],
+  );
+
+  // An image counts as seen once half of it has been on screen
+  const shownIds = useRef(new Set<string>());
+  const viewer = useRef<IntersectionObserver | null>(null);
+  const resultsRef = useRef<SearchImage[]>([]);
+  useEffect(() => {
+    resultsRef.current = results;
+  });
+  useEffect(() => {
+    viewer.current = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const id = (e.target as HTMLElement).dataset.rid!;
+          viewer.current?.unobserve(e.target);
+          if (shownIds.current.has(id)) continue;
+          shownIds.current.add(id);
+          const i = resultsRef.current.findIndex((r) => r.id === id);
+          if (i >= 0) signal(resultsRef.current[i], "shown", i);
+        }
+      },
+      { threshold: 0.5 },
+    );
+    return () => viewer.current?.disconnect();
+  }, [signal]);
+  const observe = useCallback((el: HTMLElement | null) => {
+    if (el) viewer.current?.observe(el);
+  }, []);
 
   const savedUrls = new Set(library.map((p) => p.sourceUrl));
   const [googleOn, setGoogleOn] = useState(false);
@@ -174,7 +239,7 @@ export default function DiscoverView() {
      }
       // The visual check: Gemini compares each candidate with the reference and drops weak matches
       const take = f.pending.splice(0, f.judge ? JUDGE_BATCH : f.pending.length);
-      const fresh = f.judge ? await judge(take, f.judge) : take;
+      const fresh = f.judge ? await judge(take, f.judge, f.ctx) : take;
       if (id !== runId.current) return;
       setResults((prev) => [...prev, ...fresh]);
       setExhausted(f.pages.every((p) => p === 0) && !f.pending.length);
@@ -195,9 +260,14 @@ export default function DiscoverView() {
     queries: string[],
     label: string,
     ctx: RankContext,
-    opts: { first?: SearchImage[]; designers?: string[]; judge?: Judge } = {},
+    opts: { first?: SearchImage[]; designers?: string[]; judge?: Judge; search?: string } = {},
   ) {
     runId.current++;
+    shownIds.current = new Set();
+    setReacted({});
+    ctx = { ...ctx, taste: tasteRef.current };
+    const learned = tasteBrief(tasteRef.current);
+    const judgeOpts = opts.judge && learned && !opts.judge.brief.includes("Learned taste") ? { ...opts.judge, brief: opts.judge.brief + learned } : opts.judge;
     const vogue: Stream[] = sourcesOff().includes("vogue")
       ? []
       : (opts.designers ?? []).map((d) => ({ q: d, provider: "search" as const, only: "vogue" }));
@@ -216,7 +286,9 @@ export default function DiscoverView() {
       gcursor: 0,
       ctx,
       pending: [],
-      judge: opts.judge,
+      judge: judgeOpts,
+      search: opts.search,
+      designers: opts.designers ?? [],
       extra: first.length ? first : undefined,
     };
     const lead: SearchImage[] = [];
@@ -244,16 +316,17 @@ export default function DiscoverView() {
     return () => io.disconnect();
   }, [loadMore]);
 
-  function searchKeyword(q: string) {
+  async function searchKeyword(q: string) {
     const query = q.trim();
     if (!query) return;
     setReference(null);
     setInput(query);
+    const search = recordSearch({ kind: "keyword", query, designers: [] });
     startFeed(
       [query, `${query} outfit`, `${query} street style`, `${query} editorial`, `${query} details`],
       `“${query}”`,
       contextFromKeyword(query),
-      { judge: { brief: `Fashion images for a mood board about: ${query}` } },
+      { judge: { brief: `Fashion images for a mood board about: ${query}` }, search: await search },
     );
   }
 
@@ -296,11 +369,19 @@ export default function DiscoverView() {
       const json = await res.json();
       if (res.ok) {
         const analysis = json as ImageAnalysis;
+        // Designers people have kept before move up the list (Vogue Runway is searched for each)
+        const dw = tasteRef.current.designers;
+        analysis.designers = [...(analysis.designers ?? [])].sort(
+          (a, b) => (dw[b.name.toLowerCase()] ?? 0) - (dw[a.name.toLowerCase()] ?? 0),
+        );
         setReference({ src: prepared.src, palette: prepared.palette, analysis });
+        const designers = analysis.designers.map((d) => d.name);
+        const search = await recordSearch({ kind: "image", query: analysis.queries[0] ?? "reference photo", analysis, designers, reference: small });
         startFeed(analysis.queries, "your reference", contextFromAnalysis(analysis), {
           first: lens,
-          designers: (analysis.designers ?? []).map((d) => d.name),
+          designers,
           judge: { reference: small, brief: briefFrom(analysis) },
+          search,
         });
       } else {
         // Without analysis we don't guess from colours alone: that gives unrelated results.
@@ -326,6 +407,7 @@ export default function DiscoverView() {
     setSavingIds((s) => [...s, r.id]);
     try {
       const photo = await addUrlToLibrary(r.full, { credit: r.credit, styleTags: reference?.analysis?.styleTags });
+      signal(r, toProject ? "project" : "save", results.indexOf(r));
       if (toProject && targetProjectId) placeOnProject(targetProjectId, [photo]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save that image.");
@@ -335,6 +417,7 @@ export default function DiscoverView() {
   }
 
   async function similar(r: SearchImage) {
+    signal(r, "similar", results.indexOf(r));
     try {
       scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
       await searchByImage(await fetchRemoteImage(r.thumb), r.full);
@@ -391,11 +474,13 @@ export default function DiscoverView() {
               feed.current.streams.filter((st) => st.provider === "search" && !st.only).map((st) => st.q),
               title,
               feed.current.ctx,
-              { judge: feed.current.judge },
+              { judge: feed.current.judge, search: feed.current.search },
             )
           }
         />
       )}
+
+      {showTaste && <TastePanel model={taste} onClose={() => setShowTaste(false)} />}
 
       {/* Search header */}
       <div className="sticky top-0 z-20 bg-background/90 px-6 py-4 backdrop-blur-sm">
@@ -439,6 +524,13 @@ export default function DiscoverView() {
           </form>
           <button onClick={() => setShowSources(true)} className="text-sm text-neutral-500 hover:text-ink">
             Sources
+          </button>
+          <button
+            onClick={() => setShowTaste(true)}
+            className="text-sm text-neutral-500 hover:text-ink"
+            title="What the app has learned from your reactions"
+          >
+            Taste <span className="caption">{"{"}{taste.signals}{"}"}</span>
           </button>
           <label className="flex items-center gap-2 text-sm text-neutral-500">
             Save to
@@ -565,8 +657,9 @@ export default function DiscoverView() {
           {results.map((r) => {
             const saved = savedUrls.has(r.full);
             const saving = savingIds.includes(r.id);
+            const liked = reacted[r.id] === "like";
             return (
-              <div key={r.id} className="group relative mb-3 break-inside-avoid overflow-hidden bg-sage">
+              <div key={r.id} ref={observe} data-rid={r.id} className="group relative mb-3 break-inside-avoid overflow-hidden bg-sage">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={r.thumb}
@@ -576,25 +669,47 @@ export default function DiscoverView() {
                   style={{ aspectRatio: `${r.width} / ${r.height}` }}
                 />
                 <div className="absolute inset-0 flex flex-col justify-between p-2 opacity-0 transition-opacity group-hover:opacity-100">
-                  <div className="flex justify-end gap-1.5">
+                  <div className="flex justify-between gap-1.5">
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={() => !liked && signal(r, "like", results.indexOf(r))}
+                        className={`whitespace-nowrap px-2.5 py-1 text-xs ${liked ? "bg-ink text-white" : "bg-paper/95"}`}
+                        title="More images like this in future searches"
+                      >
+                        {liked ? "Liked" : "Like"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          signal(r, "dislike", results.indexOf(r));
+                          setResults((prev) => prev.filter((x) => x.id !== r.id));
+                        }}
+                        className="bg-paper/95 px-2 py-1 text-xs"
+                        title="Not for me: hide it, and show fewer images like it"
+                        aria-label="Not for me"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className="flex gap-1.5">
                     <button
                       onClick={() => save(r, false)}
                       disabled={saving || saved}
-                      className="bg-paper/95 px-3 py-1 text-xs font-normal disabled:opacity-70"
+                      className="whitespace-nowrap bg-paper/95 px-3 py-1 text-xs font-normal disabled:opacity-70"
                     >
                       {saved ? "Saved" : saving ? "Saving…" : "Save"}
                     </button>
                     <button
                       onClick={() => save(r, true)}
                       disabled={saving}
-                      className="bg-ink px-3 py-1 text-xs font-normal text-white"
+                      className="whitespace-nowrap bg-ink px-3 py-1 text-xs font-normal text-white"
                       title={`Add to ${targetName}`}
                     >
                       + Project
                     </button>
+                    </div>
                   </div>
                   <div className="flex items-end justify-between gap-2">
-                    <a href={r.link} target="_blank" rel="noreferrer" className="truncate bg-paper/95 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:underline">
+                    <a href={r.link} target="_blank" rel="noreferrer" onClick={() => signal(r, "open", results.indexOf(r))} className="truncate bg-paper/95 px-1.5 py-0.5 text-[11px] text-neutral-600 hover:underline">
                       {r.credit}
                     </a>
                     <button onClick={() => similar(r)} className="shrink-0 bg-paper/95 px-2.5 py-1 text-xs">
