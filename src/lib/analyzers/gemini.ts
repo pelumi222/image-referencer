@@ -5,8 +5,8 @@ import { AnalyserError, AnalysisSchema, SYSTEM, type MediaType } from "./shared"
 
 /** Google Gemini (free tier available). Reads GEMINI_API_KEY. */
 export const GEMINI_MODEL = "gemini-3.8-flash";
-/** If a model is busy or unavailable, try the next one. "gemini-flash-latest" is Google's always-current alias. */
-const MODELS = [GEMINI_MODEL, "gemini-flash-latest", "gemini-flash-lite-latest"];
+/** If a model is busy or unavailable, try the next one. Older Flash models are the backups; the newest is tried once more at the end. */
+const MODELS = [GEMINI_MODEL, "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", GEMINI_MODEL];
 
 // JSON Schema for Gemini's structured output (without the $schema header, which it doesn't need)
 const { $schema: _unused, ...RESPONSE_SCHEMA } = z.toJSONSchema(AnalysisSchema);
