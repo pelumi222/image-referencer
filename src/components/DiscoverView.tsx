@@ -19,11 +19,59 @@ type Feed = {
   /** next page to fetch per query, or 0 when that query has no more */
   pages: number[];
   cursor: number;
+  /** ranked candidates waiting for the visual check */
+  pending: SearchImage[];
+  /** what the visual check compares candidates with; absent when judging is off */
+  judge?: Judge;
   /** rotation through the web-wide Google streams */
   gcursor: number;
   /** what the ranking layer scores results against */
   ctx: RankContext;
 };
+
+type Judge = { reference?: string; brief: string };
+/** Candidates checked per round (two Gemini calls of 16) */
+const JUDGE_BATCH = 32;
+/** Minimum visual score (0-10) to be shown */
+const MIN_SCORE = 6;
+
+/**
+ * Ask the visual judge to score candidates against the reference; keep only strong matches, best first.
+ * If judging is unavailable (no key, rate limit), fall back to the ranked list.
+ */
+async function judge(cands: SearchImage[], j: Judge): Promise<SearchImage[]> {
+  const chunks: SearchImage[][] = [];
+  for (let i = 0; i < cands.length; i += 16) chunks.push(cands.slice(i, i + 16));
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const res = await fetch("/api/judge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...j, candidates: chunk.map((r) => ({ id: r.id, url: r.thumb })) }),
+        });
+        if (!res.ok) return null;
+        const { scores } = (await res.json()) as { scores: Record<string, { score: number }> };
+        return chunk
+          .map((r) => ({ r, s: (scores[r.id]?.score ?? 0) + (r.source === "vogue" ? 1 : 0) }))
+          .filter((x) => x.s >= MIN_SCORE);
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const judged = results.flatMap((x, i) => x ?? chunks[i].map((r) => ({ r, s: MIN_SCORE })));
+  return judged.sort((a, b) => b.s - a.s).map((x) => x.r);
+}
+
+/** The written brief the visual judge reads alongside the reference image */
+function briefFrom(a: ImageAnalysis) {
+  const c = a.criteria;
+  const parts = c
+    ? [`Clothes: ${c.clothes.join(", ")}`, `Pose: ${c.pose.join(", ")}`, `Composition: ${c.composition.join(", ")}`, `Light and colour: ${c.light.join(", ")}`, `Mood: ${c.mood.join(", ")}`]
+    : [`Clothes: ${a.garments.map((g) => g.item).join(", ")}`, `Mood: ${a.mood.summary}`];
+  return parts.join(". ");
+}
 
 type Reference = { src: string; palette: string[]; analysis?: ImageAnalysis; note?: string };
 
@@ -66,10 +114,12 @@ export default function DiscoverView() {
     const f = feed.current;
     if (!f || loading) return;
     const live = f.pages.map((p, i) => (p > 0 ? i : -1)).filter((i) => i >= 0);
-    if (!live.length) return;
+    if (!live.length && !f.pending.length) return;
     const id = runId.current;
     setLoading(true);
     try {
+     // Fetch more candidates only when the queue waiting for the visual check runs low
+     if (live.length && f.pending.length < JUDGE_BATCH) {
       // Every batch runs in parallel: designer streams (Vogue Runway) always,
       // plus 2 web-wide Google queries and 3 curated-source queries, rotating through all of them
       const pinned = live.filter((i) => f.streams[i].only);
@@ -119,10 +169,15 @@ export default function DiscoverView() {
         ...interleave([...(f.extra ? [f.extra] : []), ...responses.filter((_, k) => !f.streams[batch[k]].only)]),
       ];
       f.extra = undefined;
-      // The ranking layer: drop junk and duplicates, best matches to the top of each screenful
-      const fresh = rankBatch(mixed, f.ctx, seen.current);
+      // The ranking layer: drop junk and duplicates, best matches first
+      f.pending.push(...rankBatch(mixed, f.ctx, seen.current));
+     }
+      // The visual check: Gemini compares each candidate with the reference and drops weak matches
+      const take = f.pending.splice(0, f.judge ? JUDGE_BATCH : f.pending.length);
+      const fresh = f.judge ? await judge(take, f.judge) : take;
+      if (id !== runId.current) return;
       setResults((prev) => [...prev, ...fresh]);
-      setExhausted(f.pages.every((p) => p === 0));
+      setExhausted(f.pages.every((p) => p === 0) && !f.pending.length);
     } catch (e) {
       if (id === runId.current) setError(e instanceof Error ? e.message : "Search failed");
     } finally {
@@ -140,7 +195,7 @@ export default function DiscoverView() {
     queries: string[],
     label: string,
     ctx: RankContext,
-    opts: { first?: SearchImage[]; designers?: string[] } = {},
+    opts: { first?: SearchImage[]; designers?: string[]; judge?: Judge } = {},
   ) {
     runId.current++;
     const vogue: Stream[] = sourcesOff().includes("vogue")
@@ -153,8 +208,18 @@ export default function DiscoverView() {
     // With designer streams, Vogue leads and `first` results join the first batch; otherwise they lead.
     const first = opts.first ?? [];
     seen.current = new Set();
-    const lead = vogue.length ? [] : rankBatch(first, ctx, seen.current);
-    feed.current = { streams, pages: streams.map(() => 1), cursor: 0, gcursor: 0, ctx, extra: vogue.length ? first : undefined };
+    // Everything, Lens matches included, goes through the visual check before it's shown
+    feed.current = {
+      streams,
+      pages: streams.map(() => 1),
+      cursor: 0,
+      gcursor: 0,
+      ctx,
+      pending: [],
+      judge: opts.judge,
+      extra: first.length ? first : undefined,
+    };
+    const lead: SearchImage[] = [];
     setResults(lead);
     setError(null);
     setLoading(false);
@@ -188,6 +253,7 @@ export default function DiscoverView() {
       [query, `${query} outfit`, `${query} street style`, `${query} editorial`, `${query} details`],
       `“${query}”`,
       contextFromKeyword(query),
+      { judge: { brief: `Fashion images for a mood board about: ${query}` } },
     );
   }
 
@@ -218,8 +284,9 @@ export default function DiscoverView() {
       setReference({ src: prepared.src, palette: prepared.palette });
       setTitle("your reference");
       // Ask Google Lens for look-alikes and Claude for the mood, at the same time
+      const small = await toSmallJpeg(prepared.src, 512, 0.75);
       const [lens, res] = await Promise.all([
-        lensMatches(webUrl ? { url: webUrl } : { image: await toSmallJpeg(prepared.src) }),
+        lensMatches(webUrl ? { url: webUrl } : { image: small }),
         fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -233,6 +300,7 @@ export default function DiscoverView() {
         startFeed(analysis.queries, "your reference", contextFromAnalysis(analysis), {
           first: lens,
           designers: (analysis.designers ?? []).map((d) => d.name),
+          judge: { reference: small, brief: briefFrom(analysis) },
         });
       } else {
         // Without analysis we don't guess from colours alone: that gives unrelated results.
@@ -323,6 +391,7 @@ export default function DiscoverView() {
               feed.current.streams.filter((st) => st.provider === "search" && !st.only).map((st) => st.q),
               title,
               feed.current.ctx,
+              { judge: feed.current.judge },
             )
           }
         />
@@ -478,7 +547,7 @@ export default function DiscoverView() {
         {title && !analyzing && (
           <p className="mb-3 text-sm text-neutral-500">
             {results.length} images like {title}
-            {loading && " · loading more…"}
+            {loading && " · finding and checking more images…"}
           </p>
         )}
         {analyzing && !reference && <p className="text-neutral-500">Reading your image…</p>}

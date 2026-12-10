@@ -81,8 +81,14 @@ export function dedupeKey(r: SearchImage) {
 
 const isWeb = (r: SearchImage) => r.source === "google";
 
+/** Product shots: dropped unless the reference itself is about them */
+const PRODUCT_WORDS =
+  /\b(perfume|fragrance|eau de|parfum|cologne|lipstick|makeup|cosmetic|hat|visor|cap|sunglasses|handbag|bag|purse|wallet|shoe|sneaker|boot|sandal|jewel+ery|earring|necklace|bracelet|ring|watch|belt|scarf|bottle|packaging)s?\b/i;
+
 /** Drop images we never want to show. */
-export function isJunk(r: SearchImage) {
+export function isJunk(r: SearchImage, ctx?: RankContext) {
+  const product = `${r.alt}`.match(PRODUCT_WORDS);
+  if (product && !(ctx && ctx.terms.has(stem(product[1].toLowerCase())))) return true;
   if (Math.min(r.width, r.height) < 250) return true;
   if (r.width / r.height > 3 || r.height / r.width > 4) return true; // banners and long strips
   if (!isWeb(r)) return false; // curated sources are already checked
@@ -119,7 +125,7 @@ export function score(r: SearchImage, ctx: RankContext) {
 export function rankBatch(batch: SearchImage[], ctx: RankContext, seen: Set<string>, window = 24) {
   const kept: SearchImage[] = [];
   for (const r of batch) {
-    if (isJunk(r)) continue;
+    if (isJunk(r, ctx)) continue;
     const key = dedupeKey(r);
     if (seen.has(r.id) || seen.has(key)) continue;
     seen.add(r.id);
