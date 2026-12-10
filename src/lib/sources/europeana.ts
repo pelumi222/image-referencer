@@ -16,6 +16,7 @@ type EuropeanaItem = {
   edmIsShownBy?: string[];
   guid?: string;
   year?: string[];
+  rights?: string[];
 };
 
 async function searchEuropeana(q: string, page: number, sourceId: string, providers?: string[]) {
@@ -45,6 +46,7 @@ async function searchEuropeana(q: string, page: number, sourceId: string, provid
       alt: title,
       credit: `${title} (${it.dataProvider?.[0] ?? "Europeana"}, via Europeana)`,
       link: it.guid || `https://www.europeana.eu/item${it.id}`,
+      licence: it.rights?.[0],
       source: sourceId,
     });
   }

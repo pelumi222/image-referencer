@@ -10,6 +10,8 @@ export type SearchImage = {
   credit: string;
   /** Page where the image came from */
   link: string;
+  /** Rights for this image as the source states them: a short label ("CC0", "Public domain") or a rights URL */
+  licence?: string;
   /** Id of the source it came from (see src/lib/sources) */
   source: string;
 };

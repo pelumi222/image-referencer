@@ -42,6 +42,7 @@ export const metLibrary: SourceDef = {
         alt: title,
         credit: `${title}${date ? `, ${date}` : ""} (The Met, Irene Lewisohn Costume Reference Library)`,
         link: `${CDM}/digital${it.itemLink ?? ""}`,
+        licence: "The Met library (terms not stated)",
         source: "metlibrary",
       };
     });
@@ -118,6 +119,7 @@ export const kci: SourceDef = {
         alt: it.title,
         credit: `${it.title}${it.year ? `, ${it.year}` : ""} (© The Kyoto Costume Institute)`,
         link: it.link,
+        licence: "© The Kyoto Costume Institute",
         source: "kci",
       })),
     };
@@ -151,6 +153,7 @@ export const fitMuseum: SourceDef = {
         alt,
         credit: `${alt} (The Museum at FIT)`,
         link: `${FIT}${decodeEntities(m[1]).replace(/\?.*$/, "")}`,
+        licence: "© The Museum at FIT",
         source: "fitmuseum",
       });
     }
