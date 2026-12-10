@@ -1,8 +1,35 @@
 import type { NextRequest } from "next/server";
 import type { SearchImage, SearchResponse } from "@/lib/search";
 import { readySources } from "@/lib/sources";
+import type { SourceDef } from "@/lib/sources/types";
 
 const SOURCE_TIMEOUT_MS = 10000;
+
+const FILLER = new Set(["outfit", "outfits", "style", "street", "editorial", "details", "look", "looks", "aesthetic", "the", "and", "with", "in", "of", "a"]);
+
+/**
+ * Museums don't know mood words ("90s minimalism"), so when the full query finds nothing
+ * a source is retried with its single words, longest first, with decades spelled out.
+ */
+function queryChain(q: string): string[] {
+  const ws = q
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length > 2 && !FILLER.has(w))
+    .map((w) => (/^[2-9]0s$/.test(w) ? `19${w}` : w));
+  const chain = [q];
+  if (ws.length > 1 || (ws[0] && ws[0] !== q.toLowerCase())) chain.push(...[...ws].sort((a, b) => b.length - a.length));
+  return [...new Set(chain)].slice(0, 3);
+}
+
+async function searchWithFallback(search: (q: string, page: number) => ReturnType<SourceDef["search"]>, q: string, page: number) {
+  let last: Awaited<ReturnType<SourceDef["search"]>> = { results: [], hasMore: false };
+  for (const attempt of queryChain(q)) {
+    last = await search(attempt, page);
+    if (last.results.length || last.hasMore) return last;
+  }
+  return last;
+}
 
 /**
  * Keyword search across every approved fashion source that's ready (has its keys and isn't switched off).
@@ -23,7 +50,7 @@ export async function GET(request: NextRequest) {
     sources.map(async (s) => {
       try {
         const res = await Promise.race([
-          s.search(q, page),
+          searchWithFallback(s.search, q, page),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), SOURCE_TIMEOUT_MS)),
         ]);
         return { id: s.id, ...res, error: undefined as string | undefined };

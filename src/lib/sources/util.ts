@@ -30,18 +30,22 @@ export async function getHtml(url: string | URL, init: RequestInit = {}): Promis
 export async function mapSettled<T, R>(items: T[], fn: (item: T) => Promise<R | null>, concurrency = 8): Promise<R[]> {
   const out: (R | null)[] = new Array(items.length).fill(null);
   let next = 0;
+  let firstError: unknown = null;
   await Promise.all(
     Array.from({ length: Math.min(concurrency, items.length) }, async () => {
       while (next < items.length) {
         const i = next++;
         try {
           out[i] = await fn(items[i]);
-        } catch {
+        } catch (e) {
           out[i] = null;
+          firstError ??= e;
         }
       }
     }),
   );
+  // If every item failed, surface the reason instead of returning nothing
+  if (items.length && firstError && out.every((r) => r == null)) throw firstError;
   return out.filter((r): r is R => r != null);
 }
 

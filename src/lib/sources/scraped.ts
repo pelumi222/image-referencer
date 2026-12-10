@@ -86,6 +86,7 @@ async function kciCatalogue(): Promise<KciItem[]> {
         });
       }
     }
+    if (!items.size) throw new Error(`KCI: no items found (${decades.length} decade pages)`);
     return [...items.values()];
   });
 }
