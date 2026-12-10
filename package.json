@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "dataset:collect": "tsx dataset/collect.ts",
+    "dataset:report": "tsx dataset/report.ts",
+    "dataset:selftest": "tsx dataset/selftest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",
@@ -22,7 +25,9 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }
