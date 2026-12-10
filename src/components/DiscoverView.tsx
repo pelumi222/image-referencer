@@ -42,24 +42,31 @@ const MIN_SCORE = 6;
 async function judge(cands: SearchImage[], j: Judge): Promise<SearchImage[]> {
   const chunks: SearchImage[][] = [];
   for (let i = 0; i < cands.length; i += 16) chunks.push(cands.slice(i, i + 16));
-  const results = await Promise.all(
-    chunks.map(async (chunk) => {
+  const results: ({ r: SearchImage; s: number }[] | null)[] = [];
+  for (const chunk of chunks) results.push(await judgeChunk(chunk));
+  async function judgeChunk(chunk: SearchImage[]) {
+    // One retry after a short pause: Gemini's free tier is often briefly busy
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await fetch("/api/judge", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...j, candidates: chunk.map((r) => ({ id: r.id, url: r.thumb })) }),
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          await new Promise((r) => setTimeout(r, 2000));
+          continue;
+        }
         const { scores } = (await res.json()) as { scores: Record<string, { score: number }> };
         return chunk
           .map((r) => ({ r, s: (scores[r.id]?.score ?? 0) + (r.source === "vogue" ? 1 : 0) }))
           .filter((x) => x.s >= MIN_SCORE);
       } catch {
-        return null;
+        // network error: retry
       }
-    }),
-  );
+    }
+    return null;
+  }
   const judged = results.flatMap((x, i) => x ?? chunks[i].map((r) => ({ r, s: MIN_SCORE })));
   return judged.sort((a, b) => b.s - a.s).map((x) => x.r);
 }
@@ -113,11 +120,16 @@ export default function DiscoverView() {
   const loadMore = useCallback(async () => {
     const f = feed.current;
     if (!f || loading) return;
-    const live = f.pages.map((p, i) => (p > 0 ? i : -1)).filter((i) => i >= 0);
-    if (!live.length && !f.pending.length) return;
+    const liveNow = () => f.pages.map((p, i) => (p > 0 ? i : -1)).filter((i) => i >= 0);
+    if (!liveNow().length && !f.pending.length) return;
     const id = runId.current;
     setLoading(true);
     try {
+     // Keep going (up to 4 rounds) until enough strong matches are found to fill the screen
+     let shown = 0;
+     for (let round = 0; round < 4 && shown < 12; round++) {
+     const live = liveNow();
+     if (!live.length && !f.pending.length) break;
      // Fetch more candidates only when the queue waiting for the visual check runs low
      if (live.length && f.pending.length < JUDGE_BATCH) {
       // Every batch runs in parallel: designer streams (Vogue Runway) always,
@@ -176,7 +188,9 @@ export default function DiscoverView() {
       const take = f.pending.splice(0, f.judge ? JUDGE_BATCH : f.pending.length);
       const fresh = f.judge ? await judge(take, f.judge) : take;
       if (id !== runId.current) return;
+      shown += fresh.length;
       setResults((prev) => [...prev, ...fresh]);
+     }
       setExhausted(f.pages.every((p) => p === 0) && !f.pending.length);
     } catch (e) {
       if (id === runId.current) setError(e instanceof Error ? e.message : "Search failed");
