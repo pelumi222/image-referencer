@@ -17,36 +17,38 @@ type Outlet = {
   searchUrl: (q: string) => string;
   /** WordPress site: try /wp-json/wp/v2/posts first */
   wordpress?: boolean;
+  /** Public RSS feed, used when the search page has nothing readable (recent articles only) */
+  rss?: string;
 };
 
 const enc = encodeURIComponent;
 
 export const OUTLETS: Outlet[] = [
-  { id: "hypebeast", name: "Hypebeast", home: "https://hypebeast.com", searchUrl: (q) => `https://hypebeast.com/search?s=${enc(q)}` },
+  { id: "hypebeast", name: "Hypebeast", home: "https://hypebeast.com", searchUrl: (q) => `https://hypebeast.com/search?s=${enc(q)}`, rss: "https://hypebeast.com/feed" },
   { id: "wallpaper", name: "Wallpaper*", home: "https://www.wallpaper.com", searchUrl: (q) => `https://www.wallpaper.com/search?searchTerm=${enc(q)}` },
   { id: "sleek", name: "Sleek", home: "https://www.sleek-mag.com", searchUrl: (q) => `https://www.sleek-mag.com/?s=${enc(q)}`, wordpress: true },
-  { id: "highsnobiety", name: "Highsnobiety", home: "https://www.highsnobiety.com", searchUrl: (q) => `https://www.highsnobiety.com/search/?q=${enc(q)}` },
-  { id: "dazed", name: "Dazed", home: "https://www.dazeddigital.com", searchUrl: (q) => `https://www.dazeddigital.com/search?q=${enc(q)}` },
+  { id: "highsnobiety", name: "Highsnobiety", home: "https://www.highsnobiety.com", searchUrl: (q) => `https://www.highsnobiety.com/search/?q=${enc(q)}`, rss: "https://www.highsnobiety.com/feed/" },
+  { id: "dazed", name: "Dazed", home: "https://www.dazeddigital.com", searchUrl: (q) => `https://www.dazeddigital.com/search?q=${enc(q)}`, rss: "https://www.dazeddigital.com/rss" },
   { id: "id", name: "i-D", home: "https://i-d.co", searchUrl: (q) => `https://i-d.co/?s=${enc(q)}`, wordpress: true },
-  { id: "another", name: "AnOther Magazine", home: "https://www.anothermag.com", searchUrl: (q) => `https://www.anothermag.com/search?q=${enc(q)}` },
-  { id: "showstudio", name: "SHOWstudio", home: "https://www.showstudio.com", searchUrl: (q) => `https://www.showstudio.com/search?q=${enc(q)}` },
-  { id: "fashionista", name: "Fashionista", home: "https://fashionista.com", searchUrl: (q) => `https://fashionista.com/search?q=${enc(q)}` },
-  { id: "thecut", name: "The Cut", home: "https://www.thecut.com", searchUrl: (q) => `https://www.thecut.com/search?q=${enc(q)}` },
+  { id: "another", name: "AnOther Magazine", home: "https://www.anothermag.com", searchUrl: (q) => `https://www.anothermag.com/search?q=${enc(q)}`, rss: "https://www.anothermag.com/rss" },
+  { id: "showstudio", name: "SHOWstudio", home: "https://www.showstudio.com", searchUrl: (q) => `https://www.showstudio.com/search?q=${enc(q)}`, rss: "https://www.showstudio.com/rss" },
+  { id: "fashionista", name: "Fashionista", home: "https://fashionista.com", searchUrl: (q) => `https://fashionista.com/search?q=${enc(q)}`, rss: "https://fashionista.com/.rss/full/" },
+  { id: "thecut", name: "The Cut", home: "https://www.thecut.com", searchUrl: (q) => `https://www.thecut.com/search?q=${enc(q)}`, rss: "https://www.thecut.com/rss/index.xml" },
   { id: "voguenews", name: "Vogue", home: "https://www.vogue.com", searchUrl: (q) => `https://www.vogue.com/search?q=${enc(q)}` },
   { id: "bazaar", name: "Harper's Bazaar", home: "https://www.harpersbazaar.com", searchUrl: (q) => `https://www.harpersbazaar.com/search/?q=${enc(q)}` },
   { id: "elle", name: "Elle", home: "https://www.elle.com", searchUrl: (q) => `https://www.elle.com/search/?q=${enc(q)}` },
   { id: "gq", name: "GQ", home: "https://www.gq.com", searchUrl: (q) => `https://www.gq.com/search?q=${enc(q)}` },
   { id: "nylon", name: "Nylon", home: "https://www.nylon.com", searchUrl: (q) => `https://www.nylon.com/search?q=${enc(q)}` },
-  { id: "032c", name: "032c", home: "https://032c.com", searchUrl: (q) => `https://032c.com/?s=${enc(q)}`, wordpress: true },
-  { id: "system", name: "System Magazine", home: "https://system-magazine.com", searchUrl: (q) => `https://system-magazine.com/?s=${enc(q)}`, wordpress: true },
-  { id: "document", name: "Document Journal", home: "https://www.documentjournal.com", searchUrl: (q) => `https://www.documentjournal.com/?s=${enc(q)}`, wordpress: true },
+  { id: "032c", name: "032c", home: "https://032c.com", searchUrl: (q) => `https://032c.com/?s=${enc(q)}`, wordpress: true, rss: "https://032c.com/blogs/news.atom" },
+  { id: "system", name: "System Magazine", home: "https://system-magazine.com", searchUrl: (q) => `https://system-magazine.com/?s=${enc(q)}`, wordpress: true, rss: "https://system-magazine.com/feed/" },
+  { id: "document", name: "Document Journal", home: "https://www.documentjournal.com", searchUrl: (q) => `https://www.documentjournal.com/?s=${enc(q)}`, wordpress: true, rss: "https://www.documentjournal.com/feed/" },
   { id: "sartorialist", name: "The Sartorialist", home: "https://www.thesartorialist.com", searchUrl: (q) => `https://www.thesartorialist.com/?s=${enc(q)}`, wordpress: true },
-  { id: "whowhatwear", name: "Who What Wear", home: "https://www.whowhatwear.com", searchUrl: (q) => `https://www.whowhatwear.com/search?q=${enc(q)}` },
-  { id: "repeller", name: "Repeller", home: "https://repeller.com", searchUrl: (q) => `https://repeller.com/?s=${enc(q)}`, wordpress: true },
+  { id: "whowhatwear", name: "Who What Wear", home: "https://www.whowhatwear.com", searchUrl: (q) => `https://www.whowhatwear.com/search?q=${enc(q)}`, rss: "https://www.whowhatwear.com/rss" },
+  { id: "repeller", name: "Repeller", home: "https://repeller.com", searchUrl: (q) => `https://repeller.com/?s=${enc(q)}`, wordpress: true, rss: "https://repeller.com/feed/" },
   { id: "putthison", name: "Put This On", home: "https://putthison.com", searchUrl: (q) => `https://putthison.com/?s=${enc(q)}`, wordpress: true },
   // Paywalled: only the headline photos on their public search pages are used; article pages are never opened
   { id: "wwd", name: "WWD", home: "https://wwd.com", searchUrl: (q) => `https://wwd.com/results/#?q=${enc(q)}`, wordpress: true },
-  { id: "bof", name: "The Business of Fashion", home: "https://www.businessoffashion.com", searchUrl: (q) => `https://www.businessoffashion.com/search/?q=${enc(q)}` },
+  { id: "bof", name: "The Business of Fashion", home: "https://www.businessoffashion.com", searchUrl: (q) => `https://www.businessoffashion.com/search/?q=${enc(q)}`, rss: "https://www.businessoffashion.com/arc/outboundfeeds/rss/" },
 ];
 
 /** Outlets Pelumi has approved. Others are listed in the Sources panel as waiting for approval. */
@@ -154,6 +156,28 @@ function relevant(items: SearchImage[], q: string): SearchImage[] {
   });
 }
 
+/* ---- RSS / Atom feed ---- */
+
+async function viaFeed(o: Outlet): Promise<SearchImage[]> {
+  const xml = await cached(`feed-${o.id}`, HOUR, () => getHtml(o.rss!, { headers: { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" } }));
+  const out: SearchImage[] = [];
+  for (const m of xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/g)) {
+    const it = m[0];
+    const cdata = (s?: string) => decodeEntities((s ?? "").replace(/^<!\[CDATA\[|\]\]>$/g, "")).trim();
+    const title = cdata(it.match(/<title[^>]*>([\s\S]*?)<\/title>/)?.[1]).replace(/<[^>]+>/g, "");
+    const link =
+      cdata(it.match(/<link>([\s\S]*?)<\/link>/)?.[1]) || decodeEntities(it.match(/<link[^>]*href="([^"]+)"/)?.[1] ?? "");
+    const img =
+      it.match(/<media:(?:content|thumbnail)[^>]*url="([^"]+)"/)?.[1] ??
+      it.match(/<enclosure[^>]*url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i)?.[1] ??
+      decodeEntities(it).match(/<img[^>]*src="([^"]+)"/)?.[1];
+    if (!title || !link || !img || JUNK.test(img)) continue;
+    const src = decodeEntities(img);
+    out.push(result(o, link, src, src, undefined, undefined, title, link));
+  }
+  return out;
+}
+
 function result(o: Outlet, key: string, thumb: string, full: string, w: number | undefined, h: number | undefined, title: string, link: string): SearchImage {
   return {
     id: `news-${o.id}-${key}`,
@@ -179,7 +203,14 @@ export async function searchOutlet(o: Outlet, q: string): Promise<SearchImage[]>
         // fall through to the search page
       }
     }
-    return relevant(await viaSearchPage(o, q), q);
+    let fromPage: SearchImage[] = [];
+    try {
+      fromPage = relevant(await viaSearchPage(o, q), q);
+    } catch (e) {
+      if (!o.rss) throw e;
+    }
+    if (fromPage.length || !o.rss) return fromPage;
+    return relevant(await viaFeed(o), q).slice(0, PER_OUTLET);
   });
 }
 

@@ -3,7 +3,7 @@ import { OUTLETS, searchOutlet } from "../src/lib/sources/news";
 import { getHtml } from "../src/lib/sources/util";
 
 async function main() {
-  for (const q of ["prada", "denim"]) {
+  for (const q of ["prada", "dior"]) {
     console.log(`\n### ${q}`);
     for (const o of OUTLETS) {
       try {
