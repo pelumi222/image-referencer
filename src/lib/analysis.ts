@@ -20,6 +20,8 @@ export type ImageAnalysis = {
   pose: { body: string; gaze: string; energy: string; summary: string };
   /** 4. The mood of the photo */
   mood: { lighting: string; colourGrade: string; atmosphere: string; feeling: string; summary: string };
+  /** 5. Designers whose work this look resembles, best match first (used to search Vogue Runway) */
+  designers: { name: string; reason: string }[];
   /** Search queries built from all of the above, most important first */
   queries: string[];
   styleTags: string[];

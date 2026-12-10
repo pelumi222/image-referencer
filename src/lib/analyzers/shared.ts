@@ -35,6 +35,14 @@ export const AnalysisSchema = z.object({
     feeling: short("Emotional feeling, e.g. 'melancholic', 'confident'"),
     summary: z.string().describe("One sentence on the overall mood"),
   }),
+  designers: z
+    .array(
+      z.object({
+        name: z.string().describe("Designer or fashion house name as Vogue Runway lists it, e.g. 'Rick Owens', 'The Row'"),
+        reason: z.string().describe("Why this look matches their work, in under 12 words"),
+      }),
+    )
+    .describe("1 to 3 designers whose collections this look most resembles, best match first"),
   queries: z
     .array(z.string())
     .describe(
@@ -52,8 +60,9 @@ Work in this order:
 2. The composition: framing, crop, camera angle and background.
 3. The model's pose: body position, gaze and energy.
 4. The mood: lighting, colour grade, atmosphere and feeling.
+5. Designer match: name 1 to 3 designers or fashion houses whose runway collections this look most resembles, based on the clothes and mood. This is a style comparison, not a claim about who made the garments.
 Then write image-search queries from that analysis that would find fashion photos matching the same clothes, pose, composition and mood.
-Use plain words a fashion image search understands. Never use brand names or people's names. Describe only what you can see.`;
+In the queries use plain descriptive words a fashion image search understands, with no brand names. Never name or identify the person in the photo. Describe only what you can see.`;
 
 export const MEDIA_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];

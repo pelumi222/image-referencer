@@ -8,10 +8,13 @@ import { Chip } from "./Inspector";
 import SourcesPanel, { sourcesOff } from "./SourcesPanel";
 
 type Provider = "search" | "google";
-type Stream = { q: string; provider: Provider };
+/** `only` limits a stream to one source, e.g. Vogue Runway for designer names. */
+type Stream = { q: string; provider: Provider; only?: string };
 
 type Feed = {
   streams: Stream[];
+  /** Results already fetched (e.g. Google Lens matches), merged in with the first batch after Vogue */
+  extra?: SearchImage[];
   /** next page to fetch per query, or 0 when that query has no more */
   pages: number[];
   cursor: number;
@@ -63,17 +66,20 @@ export default function DiscoverView() {
     setLoading(true);
     try {
       // Fetch the next page of up to 3 queries at once, rotating through all of them
-      const batch: number[] = [];
-      for (let k = 0; k < Math.min(3, live.length); k++) batch.push(live[(f.cursor + k) % live.length]);
-      f.cursor = (f.cursor + batch.length) % Math.max(1, live.length);
+      // Designer streams (Vogue Runway) always run, in parallel with up to 3 other sources
+      const pinned = live.filter((i) => f.streams[i].only);
+      const others = live.filter((i) => !f.streams[i].only);
+      const batch: number[] = [...pinned];
+      for (let k = 0; k < Math.min(3, others.length); k++) batch.push(others[(f.cursor + k) % others.length]);
+      f.cursor = (f.cursor + batch.length - pinned.length) % Math.max(1, others.length);
       const errors: string[] = [];
       const responses = await Promise.all(
         batch.map(async (qi) => {
-          const { q, provider } = f.streams[qi];
+          const { q, provider, only } = f.streams[qi];
           try {
             const off = provider === "search" ? sourcesOff().join(",") : "";
             const res = await fetch(
-              `/api/${provider}?q=${encodeURIComponent(q)}&page=${f.pages[qi]}${off ? `&off=${off}` : ""}`,
+              `/api/${provider}?q=${encodeURIComponent(q)}&page=${f.pages[qi]}${off ? `&off=${off}` : ""}${only ? `&only=${only}` : ""}`,
             );
             const json = (await res.json()) as SearchResponse & { error?: string };
             if (!res.ok) throw new Error(json.error || "Search failed");
@@ -91,10 +97,18 @@ export default function DiscoverView() {
       if (errors.length === batch.length && f.pages.every((p) => p === 0) && seen.current.size === 0) {
         throw new Error(errors[0]);
       }
-      // Interleave results from each query so the feed mixes them
-      const mixed: SearchImage[] = [];
-      const max = Math.max(...responses.map((r) => r.length));
-      for (let i = 0; i < max; i++) for (const r of responses) if (r[i]) mixed.push(r[i]);
+      // Designer matches from Vogue Runway rank first; the other sources are interleaved after them
+      const interleave = (lists: SearchImage[][]) => {
+        const out: SearchImage[] = [];
+        const max = Math.max(0, ...lists.map((r) => r.length));
+        for (let i = 0; i < max; i++) for (const r of lists) if (r[i]) out.push(r[i]);
+        return out;
+      };
+      const mixed = [
+        ...interleave(responses.filter((_, k) => f.streams[batch[k]].only)),
+        ...interleave([...(f.extra ? [f.extra] : []), ...responses.filter((_, k) => !f.streams[batch[k]].only)]),
+      ];
+      f.extra = undefined;
       const fresh = mixed.filter((r) => !seen.current.has(r.id) && seen.current.add(r.id));
       setResults((prev) => [...prev, ...fresh]);
       setExhausted(f.pages.every((p) => p === 0));
@@ -108,17 +122,28 @@ export default function DiscoverView() {
   /**
    * Start a new results feed. Google Images (when set up) gets the first `googleCount` queries,
    * our approved sources get all of them. `first` results (e.g. Google Lens matches) lead the feed.
+   * Search procedure for a reference photo: matched designers go to Vogue Runway first,
+   * then the analysis queries fill in from the other fashion sources.
    */
-  function startFeed(queries: string[], label: string, opts: { googleCount?: number; first?: SearchImage[] } = {}) {
+  function startFeed(
+    queries: string[],
+    label: string,
+    opts: { googleCount?: number; first?: SearchImage[]; designers?: string[] } = {},
+  ) {
     runId.current++;
+    const vogue: Stream[] = sourcesOff().includes("vogue")
+      ? []
+      : (opts.designers ?? []).map((d) => ({ q: d, provider: "search" as const, only: "vogue" }));
     const google: Stream[] = googleOn
       ? queries.slice(0, opts.googleCount ?? 1).map((q) => ({ q, provider: "google" as const }))
       : [];
-    const streams: Stream[] = [...google, ...queries.map((q) => ({ q, provider: "search" as const }))];
-    feed.current = { streams, pages: streams.map(() => 1), cursor: 0 };
+    const streams: Stream[] = [...vogue, ...google, ...queries.map((q) => ({ q, provider: "search" as const }))];
+    // With designer streams, Vogue leads and `first` results join the first batch; otherwise they lead.
     const first = opts.first ?? [];
-    seen.current = new Set(first.map((r) => r.id));
-    setResults(first);
+    const lead = vogue.length ? [] : first;
+    feed.current = { streams, pages: streams.map(() => 1), cursor: 0, extra: vogue.length ? first : undefined };
+    seen.current = new Set(lead.map((r) => r.id));
+    setResults(lead);
     setError(null);
     setLoading(false);
     setExhausted(false);
@@ -192,7 +217,11 @@ export default function DiscoverView() {
       if (res.ok) {
         const analysis = json as ImageAnalysis;
         setReference({ src: prepared.src, palette: prepared.palette, analysis });
-        startFeed(analysis.queries, "your reference", { googleCount: 2, first: lens });
+        startFeed(analysis.queries, "your reference", {
+          googleCount: 2,
+          first: lens,
+          designers: (analysis.designers ?? []).map((d) => d.name),
+        });
       } else {
         // Without analysis we don't guess from colours alone: that gives unrelated results.
         // Show Google Lens look-alikes if available, otherwise explain what's missing.
@@ -279,7 +308,7 @@ export default function DiscoverView() {
             title &&
             feed.current &&
             startFeed(
-              feed.current.streams.filter((st) => st.provider === "search").map((st) => st.q),
+              feed.current.streams.filter((st) => st.provider === "search" && !st.only).map((st) => st.q),
               title,
             )
           }
@@ -514,9 +543,23 @@ export default function DiscoverView() {
 }
 
 function AnalysisBreakdown({ analysis }: { analysis: ImageAnalysis }) {
-  const { garments, composition, pose, mood } = analysis;
+  const { garments, composition, pose, mood, designers = [] } = analysis;
   const col = "min-w-0 border-l border-mist/70 pl-3";
   return (
+    <div>
+    {designers.length > 0 && (
+      <div className="mb-4 border-b border-mist/70 pb-3">
+        <p className="caption mb-1.5 text-neutral-500">{"{00}"} Designer match → searching Vogue Runway first</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
+          {designers.map((d) => (
+            <p key={d.name}>
+              <span className="text-ink">{d.name}</span>
+              <span className="ml-2 text-xs text-neutral-500">{d.reason}</span>
+            </p>
+          ))}
+        </div>
+      </div>
+    )}
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div className={col}>
         <p className="caption mb-1.5 text-neutral-500">{"{01}"} Clothes</p>
@@ -550,6 +593,7 @@ function AnalysisBreakdown({ analysis }: { analysis: ImageAnalysis }) {
           {[mood.lighting, mood.colourGrade, mood.atmosphere, mood.feeling].join(" · ")}
         </p>
       </div>
+    </div>
     </div>
   );
 }
