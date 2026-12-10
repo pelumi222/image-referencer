@@ -109,6 +109,8 @@ export const vogueRunway: SourceDef = {
 /* ---------------- Google Arts & Culture (We Wear Culture and partners) ---------------- */
 
 const GAC = "https://artsandculture.google.com";
+const GAC_FASHION =
+  /fashion|dress|gown|robe|costume|couture|outfit|ensemble|coat|jacket|suit|skirt|blouse|shirt|trouser|pants|shoe|boot|hat|bonnet|glove|bag|corset|kimono|textile|lace|silk|vogue|cond[eé] nast|harper|model|runway|collection|wear|garment|cloth|hanbok|sari|accessor|jewel|fan|parasol|veil|cape|tunic|uniform|mode|moda/i;
 
 export const googleArts: SourceDef = {
   id: "googlearts",
@@ -134,6 +136,8 @@ export const googleArts: SourceDef = {
       const creator = m[2] === "null" ? "" : unescape(m[2].slice(1, -1));
       const ratio = Number(m[6]) || 0.75; // width / height
       const partner = unescape(m[7]);
+      // Google's search mixes in paintings and street scenes: keep items that are clearly about dress
+      if (!GAC_FASHION.test(`${title} ${creator} ${partner}`)) continue;
       results.push({
         id: `gac-${id}`,
         thumb: `https:${m[3]}=w600`,
