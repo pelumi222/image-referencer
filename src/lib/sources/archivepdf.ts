@@ -144,6 +144,7 @@ export const archivePdf: SourceDef = {
           alt: `${e.brand} ${e.title}`.trim(),
           credit: `${e.title}${e.brand ? `, ${e.brand}` : ""}${e.year ? `, ${e.year}` : ""} (ARCHIVE.pdf)`,
           link: e.link,
+          licence: "© the designers and contributors (ARCHIVE.pdf)",
           source: "archivepdf",
         };
       }),

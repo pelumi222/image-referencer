@@ -43,6 +43,7 @@ export const pixabay: SourceDef = {
           alt: h.tags,
           credit: `Photo by ${h.user} on Pixabay`,
           link: h.pageURL,
+          licence: "Pixabay Content License",
           source: "pixabay",
         }),
       ),
@@ -90,6 +91,7 @@ export const unsplash: SourceDef = {
           alt: p.alt_description || p.description || q,
           credit: `Photo by ${p.user.name} on Unsplash`,
           link: p.links.html,
+          licence: "Unsplash License",
           source: "unsplash",
         }),
       ),
@@ -119,6 +121,8 @@ type OpenverseImage = {
   height?: number;
   license?: string;
   source?: string;
+  license_version?: string;
+  license_url?: string;
 };
 
 export const openverse: SourceDef = {
@@ -146,6 +150,7 @@ export const openverse: SourceDef = {
           alt: r.title || q,
           credit: `${r.title ?? "Image"}${r.creator ? ` by ${r.creator}` : ""} (${r.license?.toUpperCase() ?? "CC"}, via Openverse)`,
           link: r.foreign_landing_url || r.url,
+          licence: r.license_url || `${r.license?.toUpperCase() ?? "CC"} ${r.license_version ?? ""}`.trim(),
           source: "openverse",
         }),
       ),
@@ -193,6 +198,7 @@ export const getty: SourceDef = {
           alt: g.title || q,
           credit: `${g.title ?? "Image"}${g.artist ? `, ${g.artist}` : ""} (Getty Images)`,
           link: `https://www.gettyimages.com/detail/${g.id}`,
+          licence: "Getty Images editorial (licence required)",
           source: "getty",
         };
       }),

@@ -53,6 +53,7 @@ export const met: SourceDef = {
             alt: o.title || o.objectName || "Costume Institute object",
             credit: `${o.title ?? "Object"}${o.artistDisplayName ? `, ${o.artistDisplayName}` : ""}${o.objectDate ? `, ${o.objectDate}` : ""} (The Met)`,
             link: o.objectURL || `https://www.metmuseum.org/art/collection/search/${o.objectID}`,
+            licence: "CC0",
             source: "met",
           }),
         ),
@@ -109,6 +110,7 @@ export const rijksmuseum: SourceDef = {
         alt: title,
         credit: `${title} (Rijksmuseum, public domain)`,
         link: id,
+        licence: "Public domain",
         source: "rijksmuseum",
       } satisfies SearchImage;
     });
@@ -156,6 +158,7 @@ export const vam: SourceDef = {
             alt: title,
             credit: `${title}${r._primaryMaker?.name ? `, ${r._primaryMaker.name}` : ""}${r._primaryDate ? `, ${r._primaryDate}` : ""} (© Victoria and Albert Museum, London)`,
             link: `https://collections.vam.ac.uk/item/${r.systemNumber}/`,
+            licence: "© V&A, non-commercial use only",
             source: "vam",
           };
         }),
@@ -174,6 +177,7 @@ type SiRow = {
       record_link?: string;
       online_media?: { media?: { thumbnail?: string; content?: string; type?: string }[] };
       data_source?: string;
+      metadata_usage?: { access?: string };
     };
   };
 };
@@ -207,6 +211,7 @@ export const smithsonian: SourceDef = {
         alt: r.title || "Smithsonian object",
         credit: `${r.title ?? "Object"} (${d?.data_source ?? "Smithsonian"})`,
         link: d?.record_link || "https://www.si.edu/openaccess",
+        licence: d?.metadata_usage?.access || "Smithsonian Open Access",
         source: "smithsonian",
       });
     }
@@ -289,6 +294,7 @@ export async function searchParisMusees(q: string, page: number, onlyGalliera: b
       alt: e.title || "Paris Musées",
       credit: `${e.title ?? "Œuvre"} (${e.fieldMusee?.entity?.name ?? "Paris Musées"})`,
       link: e.absolutePath || "https://www.parismuseescollections.paris.fr",
+      licence: "See Paris Musées (CC0 for public-domain works)",
       source: onlyGalliera ? "galliera" : "parismusees",
     });
   }
